@@ -1608,50 +1608,64 @@ function esperadoTxt(c){
   if(u>0&&!(c.precio_esperado>0))return fmtUsd(u)+" USD"+(tasa()?" (= "+fmt(u*tasa())+" CUP)":"");
   return fmt(c.precio_esperado||c.total||0);
 }
-let CB={eUsd:0,eCup:0};
+let CB={eUsd:0,eCup:0,manual:false};
+const r2=n=>Math.round(n*100)/100;
+function espCup(){const T=tasa();return CB.eUsd>0?(T?Math.round(CB.eUsd*T):0):CB.eCup}
 async function cobrarCita(id){
   const c=(S.rows||[]).find(r=>(r.reserva_id||r.id)==id || r.id==id);
   if(!c)return;
   const eCup=+(c.precio_esperado||c.total||0),eUsd=eCup>0?0:+(c.total_usd||0);
-  CB={eUsd,eCup};
+  CB={eUsd,eCup,manual:false};
   abrir(`<div class="sh"><h3>Cobrar</h3><button class="ico" onclick="cerrar()">✕</button></div>
     <p style="color:var(--suave);margin:0 0 6px">${esc(c.nombre)} · ${esc(c.turno||"")}</p>
-    <div class="sum">Esperado: ${esperadoTxt(c)}</div>
-    <label class="l">Cobrado en USD</label>
-    <input id="cobUsd" type="number" inputmode="decimal" step="0.01" placeholder="0.00" value="${eUsd>0?nn(eUsd):""}" oninput="diffCob()">
-    <label class="l">Cobrado en CUP</label>
-    <input id="cobCup" type="number" inputmode="decimal" placeholder="0" value="${eUsd>0?"":(eCup||"")}" oninput="diffCob()">
+    <div class="sum" style="margin-bottom:14px">Precio esperado: <b>${esperadoTxt(c)}</b></div>
+    <label class="l">Precio cobrado</label>
+    <div class="grid2" style="margin:0 0 4px">
+      <div><label class="l">USD</label><input id="cobUsd" type="number" inputmode="decimal" step="0.01" placeholder="0.00" value="${eUsd>0?nn(eUsd):""}" oninput="cobAuto()"></div>
+      <div><label class="l">CUP</label><input id="cobCup" type="number" inputmode="decimal" placeholder="0" value="${eUsd>0?"":(eCup||"")}" oninput="CB.manual=true;diffCob()"></div>
+    </div>
     <div class="dif" id="cobDif"></div>
     <button class="btn" id="cobOk" onclick="guardarCobro('${c.reserva_id||c.id}')">Confirmar cobro</button>`);
   diffCob();
 }
+// Al escribir los USD, el CUP se completa solo con lo que falta (mientras no lo toques a mano)
+function cobAuto(){
+  const T=tasa(),u=num($("#cobUsd").value),e=espCup();
+  if(!CB.manual&&T&&e>0){const rem=Math.max(Math.round(e-u*T),0);$("#cobCup").value=rem||""}
+  diffCob();
+}
 function diffCob(){
-  const u=num($("#cobUsd").value),q=num($("#cobCup").value),T=tasa();
-  const dos=u>0&&q>0?" · se guardan 2 cobros":"";
+  const u=num($("#cobUsd").value),q=num($("#cobCup").value),T=tasa(),e=espCup();
   let t="";
-  if(CB.eUsd>0&&T){const eq=u*T+q,esp=CB.eUsd*T,d=Math.round(eq-esp);t=`Equivale a ${fmt(eq)} de ${fmt(esp)} CUP`+(d?` · ${d>0?"sobran":"faltan"} ${fmt(Math.abs(d))}`:"")+dos}
-  else if(CB.eUsd===0&&CB.eCup>0&&q>0&&!(u>0)){const d=q-CB.eCup;t=d>0?"Propina: "+fmt(d):d<0?"Descuento: "+fmt(-d):"Exacto"}
-  else t=dos.slice(3);
+  if(u>0||q>0){
+    if(e>0&&(T||!(u>0))){const d=Math.round(u*T+q-e);t=d>0?"Propina: "+fmt(d)+" CUP":d<0?"Descuento: "+fmt(-d)+" CUP":"Exacto"}
+    else if(u>0&&!T)t="Sin tasa registrada: no se puede comparar";
+  }
   $("#cobDif").textContent=t;
 }
 async function guardarCobro(id){
   const c=(S.rows||[]).find(r=>(r.reserva_id||r.id)==id || r.id==id);
   if(!c)return;
-  const u=num($("#cobUsd").value),q=num($("#cobCup").value);
+  const u=num($("#cobUsd").value),q=num($("#cobCup").value),T=tasa(),e=espCup();
   if(!(u>0||q>0))return toast("Escribe cuánto cobraste");
+  if(u>0&&!T&&(q>0||CB.eUsd===0))return toast("No hay tasa registrada para combinar monedas");
+  const expUsd=CB.eUsd>0?CB.eUsd:(T?CB.eCup/T:u);
+  const dif=(esp,cob)=>({propina:r2(Math.max(cob-esp,0)),descuento:r2(Math.max(esp-cob,0))});
   const b=$("#cobOk");b.disabled=true;b.textContent="Guardando...";
   const fin=()=>{b.disabled=false;b.textContent="Confirmar cobro"};
   let extraRid=null,patch;
-  if(u>0){
-    patch={moneda:"USD",precio_cobrado:u,precio_esperado:CB.eUsd>0?CB.eUsd:u,propina:0,descuento:0,no_show:false};
-    if(q>0){
-      extraRid=crypto.randomUUID();
-      const ins=await sb.from("turnos").insert([{fecha:String(c.fecha).slice(0,10),turno:turnoExtra(),estado:"ocupado",nombre:c.nombre,telefono:c.telefono||null,reserva_id:extraRid,reserva_origen:c.reserva_id||null,notificado:true,moneda:"CUP",servicios:"Complemento CUP: "+(c.servicios||""),total:Math.round(q),precio_esperado:q,precio_cobrado:q,propina:0,descuento:0,no_show:false,cancelado:false}]);
-      if(ins.error){fin();return toast((ins.error.message||"").includes("LIMITE_SEMANAL")?"Ese teléfono ya tiene 3 citas esta semana":"No se pudo guardar el cobro en CUP")}
-    }
+  if(u>0&&!(q>0)){
+    const esp=r2(expUsd);
+    patch={moneda:"USD",precio_cobrado:u,precio_esperado:esp,...dif(esp,u),no_show:false};
+  }else if(!(u>0)){
+    const esp=e>0?e:q;
+    patch={moneda:"CUP",precio_cobrado:q,precio_esperado:esp,...dif(esp,q),no_show:false};
   }else{
-    const esp=CB.eUsd>0?q:(CB.eCup||q);
-    patch={moneda:"CUP",precio_cobrado:q,precio_esperado:esp,propina:q>esp?q-esp:0,descuento:esp>q?esp-q:0,no_show:false};
+    const part=r2(Math.min(u,expUsd)),rem=Math.max(e-Math.round(part*T),0);
+    patch={moneda:"USD",precio_cobrado:u,precio_esperado:part,propina:r2(u-part),descuento:0,no_show:false};
+    extraRid=crypto.randomUUID();
+    const ins=await sb.from("turnos").insert([{fecha:String(c.fecha).slice(0,10),turno:turnoExtra(),estado:"ocupado",nombre:c.nombre,telefono:c.telefono||null,reserva_id:extraRid,reserva_origen:c.reserva_id||null,notificado:true,moneda:"CUP",servicios:"Complemento CUP: "+(c.servicios||""),total:Math.round(q),precio_esperado:rem,precio_cobrado:q,...dif(rem,q),no_show:false,cancelado:false}]);
+    if(ins.error){fin();return toast((ins.error.message||"").includes("LIMITE_SEMANAL")?"Ese teléfono ya tiene 3 citas esta semana":"No se pudo guardar el cobro en CUP")}
   }
   const upd=c.reserva_id?await sb.from("turnos").update(patch).eq("reserva_id",c.reserva_id):await sb.from("turnos").update(patch).eq("id",c.id);
   if(upd.error){if(extraRid)await sb.from("turnos").delete().eq("reserva_id",extraRid);fin();return toast("Error: "+upd.error.message)}
