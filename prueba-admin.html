@@ -1646,7 +1646,7 @@ async function guardarCobro(id){
     patch={moneda:"USD",precio_cobrado:u,precio_esperado:CB.eUsd>0?CB.eUsd:u,propina:0,descuento:0,no_show:false};
     if(q>0){
       extraRid=crypto.randomUUID();
-      const ins=await sb.from("turnos").insert([{fecha:String(c.fecha).slice(0,10),turno:turnoExtra(),estado:"ocupado",nombre:c.nombre,telefono:c.telefono||null,reserva_id:extraRid,notificado:true,moneda:"CUP",servicios:"Complemento CUP: "+(c.servicios||""),total:Math.round(q),precio_esperado:q,precio_cobrado:q,propina:0,descuento:0,no_show:false,cancelado:false}]);
+      const ins=await sb.from("turnos").insert([{fecha:String(c.fecha).slice(0,10),turno:turnoExtra(),estado:"ocupado",nombre:c.nombre,telefono:c.telefono||null,reserva_id:extraRid,reserva_origen:c.reserva_id||null,notificado:true,moneda:"CUP",servicios:"Complemento CUP: "+(c.servicios||""),total:Math.round(q),precio_esperado:q,precio_cobrado:q,propina:0,descuento:0,no_show:false,cancelado:false}]);
       if(ins.error){fin();return toast((ins.error.message||"").includes("LIMITE_SEMANAL")?"Ese teléfono ya tiene 3 citas esta semana":"No se pudo guardar el cobro en CUP")}
     }
   }else{
