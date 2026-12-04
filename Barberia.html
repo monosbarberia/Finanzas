@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0f2a1a">
-<title>Mono's · Caja</title>
+<title>PRUEBA · Caja</title>
 <link rel="icon" type="image/jpeg" href="favicon.jpg">
 <link rel="apple-touch-icon" href="favicon.jpg">
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600;700&display=swap" rel="stylesheet">
@@ -260,9 +260,10 @@ label.l{display:block;font-style:italic;opacity:.8;font-size:.95em;margin:0 0 4p
 .rip{position:absolute;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:radial-gradient(circle,rgba(255,246,214,.5),rgba(255,246,214,0) 70%);transform:scale(0);pointer-events:none;animation:rip .66s cubic-bezier(.2,.7,.3,1) forwards}
 @keyframes rip{0%{transform:scale(0);opacity:1}100%{transform:scale(var(--s,12));opacity:0}}
 
-.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
-.grid3 .card{padding:14px 9px}.grid3 .card b{font-size:1.3em}
-.grid3 .subs{font-size:.68em;gap:1px 8px}.grid3 .subs span::before{display:none}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.duo small{display:block;font-size:.78em;letter-spacing:3px;text-transform:uppercase;color:var(--suave);opacity:.85}
+.duo .big{font-size:clamp(1.8em,9.5vw,2.5em);margin:4px 0 10px}
+.duo .usdc{background:linear-gradient(180deg,#fff,#a9d2ff);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 .card.usd{cursor:pointer;border-color:rgba(120,185,255,.38);background:linear-gradient(160deg,rgba(40,80,120,.28),rgba(0,0,0,.14))}
 .card.usd b{color:#a9d2ff}.card.usd small{color:rgba(169,210,255,.9)}
 .note{font-size:.72em;font-style:italic;opacity:.85;margin-top:4px;color:var(--suave)}
@@ -304,6 +305,7 @@ label.l{display:block;font-style:italic;opacity:.8;font-size:.95em;margin:0 0 4p
 .fab-menu.show .fab-item:nth-child(1){animation-delay:.05s}
 .fab-menu.show .fab-item:nth-child(2){animation-delay:.10s}
 .fab-menu.show .fab-item:nth-child(3){animation-delay:.15s}
+.fab-menu.show .fab-item:nth-child(4){animation-delay:.20s}
 .fab-item:active{transform:scale(.96)}
 @keyframes fabPop{from{opacity:0;transform:translateY(16px) scale(.85)}to{opacity:1;transform:none}}
 
@@ -364,21 +366,22 @@ label.l{display:block;font-style:italic;opacity:.8;font-size:.95em;margin:0 0 4p
     </div>
   </div>
 
-  <section class="view on" id="v-caja">
+  <section class="view" id="v-caja">
+    <div class="note" id="tasaTxt" style="text-align:center;font-size:.9em;margin:0 0 10px;color:var(--oro)"></div>
     <div class="box hero">
       <div class="nav">
         <button onclick="moverDia(-1)" aria-label="Día anterior">&#8249;</button>
         <div class="hlab" id="hLab"></div>
         <button id="nx" onclick="moverDia(1)" aria-label="Día siguiente">&#8250;</button>
       </div>
-      <div class="big" id="hBig">$0</div>
-      <button class="pill" onclick="copiar(S.vd,this)">Copiar</button>
-      <div class="subs" id="hSub"></div>
+      <div class="duo">
+        <div><small>CUP</small><div class="big" id="hBig">$0</div><button class="pill" onclick="copiar(S.vd,this)">Copiar</button></div>
+        <div><small>USD</small><div class="big usdc" id="hBigU">$0</div><button class="pill" onclick="copiar(S.vdu,this)">Copiar</button></div>
+      </div>
     </div>
-    <div class="grid3">
-      <div class="card"><button class="cp" onclick="copiar(S.vw,this)" aria-label="Copiar semana">&#10064;</button><small>Semana</small><b id="cW">$0</b><div class="subs" id="cW0"></div></div>
-      <div class="card"><button class="cp" onclick="copiar(S.vm,this)" aria-label="Copiar mes">&#10064;</button><small>Mes</small><b id="cM">$0</b><div class="subs" id="cM0"></div></div>
-      <div class="card usd" onclick="abrirUsd()"><button class="cp" onclick="event.stopPropagation();copiar(S.vusd,this)" aria-label="Copiar dólares">&#10064;</button><small>Mes USD</small><b id="cUsd">$0</b><div class="note" id="cUsd0">toca para ver</div></div>
+    <div class="grid2">
+      <div class="card" onclick="copiar(S.vw,this)"><small>Semana</small><b id="cW">$0</b><div class="note" id="cW0" style="color:#a9d2ff;opacity:1;font-size:.85em"></div></div>
+      <div class="card" onclick="copiar(S.vm,this)"><small>Mes</small><b id="cM">$0</b><div class="note" id="cM0" style="color:#a9d2ff;opacity:1;font-size:.85em"></div></div>
     </div>
     
     <div class="box">
@@ -387,10 +390,11 @@ label.l{display:block;font-style:italic;opacity:.8;font-size:.95em;margin:0 0 4p
       </div>
       <div class="sum" id="perSum"></div>
       <div id="lista"></div>
+      <button class="btn sm ghost" style="margin-top:12px" onclick="later(formUsd)">+ Ingreso extra en USD</button>
     </div>
   </section>
 
-  <section class="view" id="v-cli">
+  <section class="view on" id="v-cli">
     <div class="subtabs" id="agendaTabs">
       <button class="on" data-a="calendario">Calendario</button>
       <button data-a="clientes">Clientes</button>
@@ -473,6 +477,7 @@ label.l{display:block;font-style:italic;opacity:.8;font-size:.95em;margin:0 0 4p
     <button class="fab-item" onclick="cerrarFab();later(()=>editInv())">Stock</button>
     <button class="fab-item" onclick="cerrarFab();later(abrirNuevaCita)">Cita</button>
     <button class="fab-item" onclick="cerrarFab();later(abrirIngreso)">Depositar</button>
+    <button class="fab-item" onclick="cerrarFab();later(()=>abrirCobrarDia(hoy()))">Cobrar</button>
   </div>
   <button class="fab" id="fabBtn" onclick="toggleFab()" aria-label="Acciones">
     <span>+</span>
@@ -480,8 +485,8 @@ label.l{display:block;font-style:italic;opacity:.8;font-size:.95em;margin:0 0 4p
 </div>
 
 <nav class="tabs">
-  <button class="on" data-v="caja">Caja</button>
-  <button data-v="cli">Agenda</button>
+  <button class="on" data-v="cli">Agenda</button>
+  <button data-v="caja">Caja</button>
   <button data-v="inv">Inventario<i class="bdg" id="invBdg" hidden></i></button>
   <button data-v="blq">Bloqueos</button>
   <button data-v="fij">Fijos</button>
@@ -547,7 +552,7 @@ async function entrar(){
   const {data}=await sb.rpc("es_admin");
   if(data===false){alert("Este usuario no tiene permisos de administrador.");return salir()}
   $("#bFec").min=hoy();$("#bFec").value=S.bdia;
-  try{irTab(sessionStorage.getItem("tab")||"caja")}catch(e){}
+  try{irTab(sessionStorage.getItem("tab")||"cli")}catch(e){}
   await recargar();initFijos();cargarBloq();
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)recargar()});
 }
@@ -556,7 +561,7 @@ async function traerTodo(){
   let all=[],from=0;
   for(;;){
     const {data,error}=await sb.from("turnos")
-      .select("id,fecha,turno,nombre,telefono,reserva_id,servicios,total,precio_esperado,precio_cobrado,propina,descuento,no_show,no_show_cobrado,moneda,cancelado")
+      .select("id,fecha,turno,nombre,telefono,reserva_id,servicios,total,precio_esperado,precio_cobrado,propina,descuento,no_show,no_show_cobrado,moneda,cancelado,total_usd")
       .gte("fecha",DESDE).order("fecha").order("id").range(from,from+999);
     if(error)throw error;
     all=all.concat(data);if(data.length<1000)break;from+=1000;
@@ -571,7 +576,7 @@ function construir(rows){S.rows=rows||[];
     const k=r.reserva_id||("id"+r.id);let g=m.get(k);
     if(!g){g={k,id:r.id,fecha:r.fecha,nombre:r.nombre,tel:r.telefono,serv:r.servicios,esp:0,cob:null,prop:0,desc:0,ns:false,nsc:false,rid:r.reserva_id,extra:false,moneda:r.moneda||"CUP"};m.set(k,g)}
     if(r.precio_cobrado!=null)g.cob=Math.max(g.cob??0,+r.precio_cobrado);
-    g.esp=Math.max(g.esp,+(r.precio_esperado??r.total??0));
+    g.esp=Math.max(g.esp,+(r.precio_esperado??r.total??0));g.espUsd=Math.max(g.espUsd||0,+(r.total_usd||0));
     g.prop=Math.max(g.prop,+(r.propina||0));g.desc=Math.max(g.desc,+(r.descuento||0));
     if(r.no_show)g.ns=true;if(r.no_show_cobrado)g.nsc=true;
     if(/^Extra /.test(r.turno||""))g.extra=true;
@@ -581,6 +586,7 @@ function construir(rows){S.rows=rows||[];
   const res=[...m.values()];
   res.forEach(g=>{
     g.key=keyCli(g.tel,g.nombre);
+    if(!(g.esp>0)&&g.espUsd>0&&tasa())g.esp=Math.round(g.espUsd*tasa()); // reservas en USD: deuda por no-show en CUP al cambio de hoy
     if(g.cob!=null&&esUsd(g)){g.desc=0;g.con=g.cob;g.sin=Math.max(g.cob-g.prop,0)} // en USD el esperado está en CUP: no se compara
     else if(g.cob!=null){
       // precio del servicio ya con descuento
@@ -602,6 +608,7 @@ async function recargar(manual){
   S.busy=true;
   const rf=$("#rfi");rf.classList.remove("spin");void rf.offsetWidth;rf.classList.add("spin");
   try{
+    await cargarTasa();
     const res=construir(await traerTodo());
     S.cobros=res.filter(g=>g.cob!=null&&!esUsd(g));
     S.usd=res.filter(g=>g.cob!=null&&esUsd(g));
@@ -628,10 +635,8 @@ function rango(){
   if(S.per==="mes")return [d.slice(0,7)+"-01",d.slice(0,7)+"-31"];
   return [d,d];
 }
-const sub=(sin,pr)=>`<span>sin propina <b>${fmt(sin)}</b></span><span class="pr">propina <b>${fmt(pr)}</b></span>`;
 const suma=(a,b)=>S.cobros.filter(c=>c.fecha>=a&&c.fecha<=b).reduce((x,c)=>x+c.con,0);
 const sumaUsd=(a,b)=>S.usd.filter(c=>c.fecha>=a&&c.fecha<=b).reduce((x,c)=>x+c.con,0);
-const suma0=(a,b)=>S.cobros.filter(c=>c.fecha>=a&&c.fecha<=b).reduce((x,c)=>x+c.sin,0);
 function anim(el,to,from){
   const t0=performance.now();
   (function f(t){const p=Math.min((t-t0)/500,1),e=1-Math.pow(1-p,3);el.textContent=fmt(from+(to-from)*e);if(p<1)requestAnimationFrame(f)})(t0);
@@ -639,15 +644,12 @@ function anim(el,to,from){
 function pintaCaja(){
   const d=S.dia,t=hoy(),l=lunes(d),mes=d.slice(0,7);
   S.vd=suma(d,d);S.vw=suma(l,addDays(l,6));S.vm=suma(mes+"-01",mes+"-31");
-  S.vd0=suma0(d,d);S.vw0=suma0(l,addDays(l,6));S.vm0=suma0(mes+"-01",mes+"-31");
   $("#hLab").textContent=d===t?"Ganancia de hoy":"Ganancia del "+bonita(d);
   $("#nx").disabled=d>=t;
   anim($("#hBig"),S.vd,S.vis);S.vis=S.vd;
-  $("#hSub").innerHTML=sub(S.vd0,S.vd-S.vd0);
+  S.vdu=sumaUsd(d,d);$("#hBigU").textContent=fmtUsd(S.vdu);
   $("#cW").textContent=fmt(S.vw);$("#cM").textContent=fmt(S.vm);
-  $("#cW0").innerHTML=sub(S.vw0,S.vw-S.vw0);$("#cM0").innerHTML=sub(S.vm0,S.vm-S.vm0);
-  S.vusd=sumaUsd(mes+"-01",mes+"-31");const tz=tasa();
-  $("#cUsd").textContent=fmtUsd(S.vusd);$("#cUsd0").textContent=tz?"≈ "+fmt(S.vusd*tz)+" CUP":"toca para ver";
+  $("#cW0").textContent=fmtUsd(sumaUsd(l,addDays(l,6)))+" USD";$("#cM0").textContent=fmtUsd(sumaUsd(mes+"-01",mes+"-31"))+" USD";
   const [a,b]=rango();
   const it=[...S.cobros,...S.usd].filter(c=>c.fecha>=a&&c.fecha<=b).sort((x,y)=>y.fecha<x.fecha?-1:y.fecha>x.fecha?1:y.id-x.id);
   const cup=it.filter(c=>!esUsd(c)),nUsd=it.length-cup.length;
@@ -938,18 +940,15 @@ async function borrarInv(id){
 const esUsd=g=>g.moneda==="USD"||String(g.serv||"").startsWith("USD:");
 const fmtUsd=n=>"$"+(Math.round((+n||0)*100)/100).toLocaleString("en-US",{maximumFractionDigits:2});
 const nk=s=>String(s||"").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
-function tasa(){try{return parseFloat(localStorage.getItem("tasaUsd"))||0}catch(e){return 0}}
-// Cuando llegue el token de la API de cambio, se conecta aquí: debe devolver CUP por 1 USD y guardarlo con guardarTasaValor()
-async function cargarTasa(){return tasa()}
-function guardarTasaValor(v){try{v>0?localStorage.setItem("tasaUsd",v):localStorage.removeItem("tasaUsd")}catch(e){}pintaCaja()}
-function abrirUsd(){
-  const mes=S.dia.slice(0,7),tz=tasa();
-  const it=S.usd.filter(u=>u.fecha.startsWith(mes)).sort((a,b)=>b.fecha<a.fecha?-1:b.fecha>a.fecha?1:0);
-  abrir(`<div class="sh"><h3>Dólares del mes</h3><button class="ico" onclick="cerrar()">&#10005;</button></div>
-  <div class="sum" style="margin-bottom:12px">Total: <b style="color:#a9d2ff">${fmtUsd(S.vusd)} USD</b>${tz?" · ≈ "+fmt(S.vusd*tz)+" CUP":""} · no se suma al total en CUP</div>
-  <label class="l">Tasa manual (CUP por 1 USD)</label><input id="uTasa" type="number" inputmode="decimal" placeholder="Ej. 120" value="${tz||""}" onchange="guardarTasaValor(num(this.value));toast('Tasa guardada')">
-  <button class="btn sm" style="margin-bottom:16px" onclick="later(formUsd)">+ Añadir cobro en USD</button>
-  ${it.map(filaCob).join("")||'<div class="empty">Aún no hay cobros en USD este mes</div>'}`);
+function tasa(){return S.tasa||0}
+async function cargarTasa(){
+  try{
+    const {data,error}=await sb.rpc("obtener_tasa");
+    const t=data?parseFloat(data.tasa):0;
+    if(!error&&t>0){S.tasa=t;S.tasaFecha=data.fecha||""}
+  }catch(e){}
+  const el=$("#tasaTxt");if(!el)return;
+  el.textContent=S.tasa?"Dólar hoy: 1 USD = "+S.tasa+" CUP"+(S.tasaFecha&&S.tasaFecha!==hoy()?" · tasa del "+bonita(S.tasaFecha):""):"Sin tasa registrada";
 }
 const turnoExtra=()=>"Extra "+hms()+Math.floor(10+Math.random()*90);
 function formUsd(){
@@ -1582,8 +1581,8 @@ function abrirCitaCal(id){
       <div><small>Hora</small><b style="font-size:1em">${esc(c.turno||"—")}</b></div>
     </div>
     <p style="margin:8px 0;color:var(--suave)">${esc(c.servicios||"")}</p>
-    <p style="margin:0 0 14px"><b>${fmt(c.precio_esperado||c.total||0)}</b> esperado
-      ${cob?` · <b style="color:var(--oro)">${fmt(c.precio_cobrado)}</b> cobrado`:""}
+    <p style="margin:0 0 14px"><b>${esperadoTxt(c)}</b> esperado
+      ${cob?` · <b style="color:var(--oro)">${c.moneda==="USD"?fmtUsd(c.precio_cobrado)+" USD":fmt(c.precio_cobrado)}</b> cobrado`:""}
       ${ns?' · <span style="color:var(--bad)">No-show</span>':""}
     </p>
     <div class="grid2">
@@ -1594,38 +1593,88 @@ function abrirCitaCal(id){
     <button class="btn danger" style="margin-top:10px" onclick="eliminarCita('${c.reserva_id||c.id}')">Eliminar cita</button>`);
 }
 
-async function cobrarCita(id){
+function esperadoTxt(c){
+  const u=+(c.total_usd||0);
+  if(u>0&&!(c.precio_esperado>0))return fmtUsd(u)+" USD"+(tasa()?" (= "+fmt(u*tasa())+" CUP)":"");
+  return fmt(c.precio_esperado||c.total||0);
+}
+S.cobDia=hoy();
+function abrirCobrarDia(f){
+  if(f)S.cobDia=f;
+  const d=S.cobDia,m=new Map();
+  citasDeFecha(d).sort((a,b)=>mins(a.turno)-mins(b.turno)).forEach(r=>{const k=r.reserva_id||"id"+r.id;if(!m.has(k))m.set(k,r)});
+  const l=[...m.values()],pend=l.filter(c=>c.precio_cobrado==null&&!c.no_show).length;
+  abrir(`<div class="sh"><h3>Cobrar</h3><button class="ico" onclick="cerrar()">&#10005;</button></div>
+  <div class="cal-nav"><button class="ico" onclick="abrirCobrarDia(addDays(S.cobDia,-1))">‹</button><div class="hlab">${d===hoy()?"Hoy · ":""}${fmtLargo(d)}</div><button class="ico" onclick="abrirCobrarDia(addDays(S.cobDia,1))">›</button></div>
+  <div class="sum">${l.length?pend+" por cobrar de "+l.length:""}</div>
+  ${l.map(c=>{const id=c.reserva_id||c.id,ok=c.precio_cobrado!=null,ns=!!c.no_show,go=ok||ns?`abrirCitaCal('${id}')`:`cobrarCita('${id}',true)`;
+    return `<div class="row" style="${ok||ns?"opacity:.55":""}" onclick="later(()=>${go})"><div><b>${esc(c.turno||"")} · ${esc(c.nombre)}</b><small>${esc(c.servicios||"")}</small></div><div class="amt">${ns?'<span class="tag debt">No vino</span>':ok?"✓ Cobrado":esperadoTxt(c).split(" (")[0]}</div></div>`}).join("")||'<div class="empty">No hay citas este día</div>'}
+  <button class="btn sm ghost" style="margin-top:14px" onclick="later(abrirIngreso)">+ Cobro sin cita</button>`);
+}
+let CB={eUsd:0,eCup:0,manual:false};
+const r2=n=>Math.round(n*100)/100;
+function espCup(){const T=tasa();return CB.eUsd>0?(T?Math.round(CB.eUsd*T):0):CB.eCup}
+async function cobrarCita(id,vuelve){
   const c=(S.rows||[]).find(r=>(r.reserva_id||r.id)==id || r.id==id);
   if(!c)return;
-  const esp=c.precio_esperado||c.total||0;
+  const eCup=+(c.precio_esperado||c.total||0),eUsd=eCup>0?0:+(c.total_usd||0);
+  CB={eUsd,eCup,manual:false,vuelve:!!vuelve};
   abrir(`<div class="sh"><h3>Cobrar</h3><button class="ico" onclick="cerrar()">✕</button></div>
-    <p style="color:var(--suave);margin:0 0 10px">${esc(c.nombre)} · ${esc(c.turno||"")}</p>
-    <label class="l">Precio esperado</label>
-    <input id="cobEsp" type="number" value="${esp}" oninput="diffCob()">
+    <p style="color:var(--suave);margin:0 0 6px">${esc(c.nombre)} · ${esc(c.turno||"")}</p>
+    <div class="sum" style="margin-bottom:14px">Precio esperado: <b>${esperadoTxt(c)}</b></div>
     <label class="l">Precio cobrado</label>
-    <input id="cobVal" type="number" value="${esp}" oninput="diffCob()">
+    <div class="grid2" style="margin:0 0 4px">
+      <div><label class="l">USD</label><input id="cobUsd" type="number" inputmode="decimal" step="0.01" placeholder="0.00" value="${eUsd>0?nn(eUsd):""}" oninput="cobAuto()"></div>
+      <div><label class="l">CUP</label><input id="cobCup" type="number" inputmode="decimal" placeholder="0" value="${eUsd>0?"":(eCup||"")}" oninput="CB.manual=true;diffCob()"></div>
+    </div>
     <div class="dif" id="cobDif"></div>
-    <button class="btn" id="cobOk" onclick="guardarCobro('${c.reserva_id||c.id}')">Confirmar cobro</button>`);
+    <button class="btn" id="cobOk" onclick="guardarCobro('${c.reserva_id||c.id}')">Confirmar cobro</button>
+    ${vuelve?'<button class="btn ghost sm" style="margin-top:12px" onclick="abrirCobrarDia()">Volver a la lista</button>':""}`);
+  diffCob();
+}
+// Al escribir los USD, el CUP se completa solo con lo que falta (mientras no lo toques a mano)
+function cobAuto(){
+  const T=tasa(),u=num($("#cobUsd").value),e=espCup();
+  if(!CB.manual&&T&&e>0){const rem=Math.max(Math.round(e-u*T),0);$("#cobCup").value=rem||""}
+  diffCob();
 }
 function diffCob(){
-  const e=num($("#cobEsp").value),c=num($("#cobVal").value);
-  const p=c>e?c-e:0,d=e>c?e-c:0;
-  $("#cobDif").textContent=[p?"Propina: "+fmt(p):"",d?"Descuento: "+fmt(d):""].filter(Boolean).join(" · ")||"Exacto";
+  const u=num($("#cobUsd").value),q=num($("#cobCup").value),T=tasa(),e=espCup();
+  let t="";
+  if(u>0||q>0){
+    if(e>0&&(T||!(u>0))){const d=Math.round(u*T+q-e);t=d>0?"Propina: "+fmt(d)+" CUP":d<0?"Descuento: "+fmt(-d)+" CUP":"Exacto"}
+    else if(u>0&&!T)t="Sin tasa registrada: no se puede comparar";
+  }
+  $("#cobDif").textContent=t;
 }
 async function guardarCobro(id){
-  const cob=num($("#cobVal").value),esp=num($("#cobEsp").value)||cob;
-  if(!(cob>0))return toast("Escribe el monto");
-  const pro=cob>esp?cob-esp:0;
-  const desc=esp>cob?esp-cob:0;
-  const b=$("#cobOk");b.disabled=true;b.textContent="Guardando...";
-  const q=sb.from("turnos").update({precio_cobrado:cob,precio_esperado:esp,propina:pro,descuento:desc,no_show:false});
   const c=(S.rows||[]).find(r=>(r.reserva_id||r.id)==id || r.id==id);
-  let err;
-  if(c&&c.reserva_id)err=(await q.eq("reserva_id",c.reserva_id)).error;
-  else err=(await q.eq("id",id)).error;
-  b.disabled=false;b.textContent="Confirmar cobro";
-  if(err)return toast("Error: "+err.message);
-  toast("Cobrado");cerrar();recargar();
+  if(!c)return;
+  const u=num($("#cobUsd").value),q=num($("#cobCup").value),T=tasa(),e=espCup();
+  if(!(u>0||q>0))return toast("Escribe cuánto cobraste");
+  if(u>0&&!T&&(q>0||CB.eUsd===0))return toast("No hay tasa registrada para combinar monedas");
+  const expUsd=CB.eUsd>0?CB.eUsd:(T?CB.eCup/T:u);
+  const dif=(esp,cob)=>({propina:r2(Math.max(cob-esp,0)),descuento:r2(Math.max(esp-cob,0))});
+  const b=$("#cobOk");b.disabled=true;b.textContent="Guardando...";
+  const fin=()=>{b.disabled=false;b.textContent="Confirmar cobro"};
+  let extraRid=null,patch;
+  if(u>0&&!(q>0)){
+    const esp=r2(expUsd);
+    patch={moneda:"USD",precio_cobrado:u,precio_esperado:esp,...dif(esp,u),no_show:false};
+  }else if(!(u>0)){
+    const esp=e>0?e:q;
+    patch={moneda:"CUP",precio_cobrado:q,precio_esperado:esp,...dif(esp,q),no_show:false};
+  }else{
+    const part=r2(Math.min(u,expUsd)),rem=Math.max(e-Math.round(part*T),0);
+    patch={moneda:"USD",precio_cobrado:u,precio_esperado:part,propina:r2(u-part),descuento:0,no_show:false};
+    extraRid=crypto.randomUUID();
+    const ins=await sb.from("turnos").insert([{fecha:String(c.fecha).slice(0,10),turno:turnoExtra(),estado:"ocupado",nombre:c.nombre,telefono:c.telefono||null,reserva_id:extraRid,reserva_origen:c.reserva_id||null,notificado:true,moneda:"CUP",servicios:"Complemento CUP: "+(c.servicios||""),total:Math.round(q),precio_esperado:rem,precio_cobrado:q,...dif(rem,q),no_show:false,cancelado:false}]);
+    if(ins.error){fin();return toast((ins.error.message||"").includes("LIMITE_SEMANAL")?"Ese teléfono ya tiene 3 citas esta semana":"No se pudo guardar el cobro en CUP")}
+  }
+  const upd=c.reserva_id?await sb.from("turnos").update(patch).eq("reserva_id",c.reserva_id):await sb.from("turnos").update(patch).eq("id",c.id);
+  if(upd.error){if(extraRid)await sb.from("turnos").delete().eq("reserva_id",extraRid);fin();return toast("Error: "+upd.error.message)}
+  const vuelve=CB.vuelve;
+  toast(extraRid?"Cobrado en USD y CUP":"Cobrado");cerrar();await recargar();if(vuelve)abrirCobrarDia();
 }
 async function marcarNS(id){
   if(!confirm("¿Marcar como no-show?"))return;
