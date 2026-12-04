@@ -171,7 +171,7 @@ label.l{display:block;font-style:italic;opacity:.8;font-size:.95em;margin:0 0 4p
 }
 .tabs{--i:0}
 .tabs::before{content:"";position:absolute;left:8px;top:8px;bottom:calc(8px + env(safe-area-inset-bottom));
-  width:calc((100% - 16px)/5);border-radius:10px;
+  width:calc((100% - 16px)/4);border-radius:10px;
   background:linear-gradient(180deg,rgba(203,178,106,.22),rgba(203,178,106,.08));
   border:1px solid rgba(203,178,106,.3);
   transform:translateX(calc(var(--i)*100%));transition:transform .55s cubic-bezier(.2,.9,.25,1.12)}
@@ -397,7 +397,7 @@ label.l{display:block;font-style:italic;opacity:.8;font-size:.95em;margin:0 0 4p
   <section class="view on" id="v-cli">
     <div class="subtabs" id="agendaTabs">
       <button class="on" data-a="calendario">Calendario</button>
-      <button data-a="clientes">Clientes</button>
+      <button data-a="bloqueos">Bloqueo</button>
     </div>
     <div id="agenda-calendario">
       <div class="box">
@@ -415,22 +415,7 @@ label.l{display:block;font-style:italic;opacity:.8;font-size:.95em;margin:0 0 4p
         <button class="btn" style="margin-top:14px" onclick="later(abrirNuevaCita)">+ Nueva cita</button>
       </div>
     </div>
-    <div id="agenda-clientes" hidden>
-      <div class="box">
-        <input id="cBus" type="text" placeholder="Buscar cliente" oninput="pintaCli()">
-        <div class="seg" id="cliSeg"><button data-f="todos" class="on">Todos</button><button data-f="deben">Deben turno</button></div>
-        <div id="cliLista"></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="view" id="v-inv">
-    <div id="invAlert"></div>
-    <button class="btn" onclick="later(()=>editInv())">+ Añadir producto</button>
-    <div class="box"><div id="invLista"></div></div>
-  </section>
-
-  <section class="view" id="v-blq">
+    <div id="agenda-bloqueos" hidden>
     <div class="box">
       <label class="l">Día</label>
       <input type="date" id="bFec" onchange="S.bdia=this.value;cargarBloq()">
@@ -443,9 +428,39 @@ label.l{display:block;font-style:italic;opacity:.8;font-size:.95em;margin:0 0 4p
       <button class="btn sm ghost" onclick="bloquear(true)">Bloquear día completo</button>
     </div>
     <div class="box"><h3 style="margin:0 0 8px;font-size:1.2em;text-transform:uppercase;letter-spacing:1px">Próximos bloqueos</h3><div id="bProx"></div></div>
+    </div>
   </section>
 
-  <section class="view" id="v-fij">
+  <section class="view" id="v-inv">
+    <div id="invAlert"></div>
+    <button class="btn" onclick="later(()=>editInv())">+ Añadir producto</button>
+    <div class="box"><div id="invLista"></div></div>
+  </section>
+
+  <section class="view" id="v-clientes">
+    <div class="subtabs" id="cliTabs">
+      <button class="on" data-a="lista">Clientes</button>
+      <button data-a="bloq">Bloqueo</button>
+      <button data-a="fijos">Fijos</button>
+    </div>
+    <div id="cl-lista">
+      <div class="box">
+        <input id="cBus" type="text" placeholder="Buscar cliente" oninput="pintaCli()">
+        <div class="seg" id="cliSeg"><button data-f="todos" class="on">Todos</button><button data-f="deben">Deben turno</button></div>
+        <div id="cliLista"></div>
+      </div>
+    </div>
+    <div id="cl-bloq" hidden>
+      <div class="box">
+        <input id="cbNom" list="dlcb" placeholder="Nombre (ej. Paco)" autocomplete="off" maxlength="60" oninput="cbAutoTel()"><datalist id="dlcb"></datalist>
+        <input id="cbTel" type="tel" inputmode="numeric" maxlength="8" placeholder="Teléfono (8 dígitos)">
+        <input id="cbNota" placeholder="Nota (opcional)" maxlength="80">
+        <button class="btn sm" id="cbOk" onclick="bloquearCliente()">Bloquear cliente</button>
+        <div class="sum" style="margin-top:10px">Con este número no podrá reservar: todos los horarios le salen ocupados.</div>
+      </div>
+      <div class="box"><h3 style="margin:0 0 8px;font-size:1.2em;text-transform:uppercase;letter-spacing:1px">Clientes bloqueados</h3><div id="cbLista"></div></div>
+    </div>
+    <div id="cl-fijos" hidden>
     <div class="seg" id="fjSeg"><button data-m="ag" class="on">Agendar fijo</button><button data-m="bo">Borrar citas</button></div>
 
     <div class="box" id="fjAg">
@@ -468,7 +483,9 @@ label.l{display:block;font-style:italic;opacity:.8;font-size:.95em;margin:0 0 4p
       <button class="btn sm" onclick="fjBuscar()">Buscar citas</button>
       <div id="fBoLista" style="margin-top:14px"></div>
     </div>
+    </div>
   </section>
+
 </div>
 
 
@@ -488,8 +505,7 @@ label.l{display:block;font-style:italic;opacity:.8;font-size:.95em;margin:0 0 4p
   <button class="on" data-v="cli">Agenda</button>
   <button data-v="caja">Caja</button>
   <button data-v="inv">Inventario<i class="bdg" id="invBdg" hidden></i></button>
-  <button data-v="blq">Bloqueos</button>
-  <button data-v="fij">Fijos</button>
+  <button data-v="clientes">Clientes</button>
 </nav>
 </div>
 
@@ -1324,30 +1340,8 @@ window.addEventListener("unhandledrejection",e=>toast("Error: "+((e.reason&&e.re
 init();
 </script>
   <script>
-/* ===== Bloqueo de clientes: pegar justo antes de </body> ===== */
-(function(){
-  const v=document.getElementById("v-blq");
-  if(!v||document.getElementById("blqC"))return;
-  const h=document.createElement("div");h.id="blqH";
-  while(v.firstChild)h.appendChild(v.firstChild);
-  const seg=document.createElement("div");seg.className="seg";seg.id="bqSeg";
-  seg.innerHTML='<button data-m="h" class="on">Horarios</button><button data-m="c">Clientes</button>';
-  const c=document.createElement("div");c.id="blqC";c.hidden=true;
-  c.innerHTML=`<div class="box">
-    <input id="cbNom" list="dlcb" placeholder="Nombre (ej. Paco)" autocomplete="off" maxlength="60" oninput="cbAutoTel()"><datalist id="dlcb"></datalist>
-    <input id="cbTel" type="tel" inputmode="numeric" maxlength="8" placeholder="Teléfono (8 dígitos)">
-    <input id="cbNota" placeholder="Nota (opcional)" maxlength="80">
-    <button class="btn sm" id="cbOk" onclick="bloquearCliente()">Bloquear cliente</button>
-    <div class="sum" style="margin-top:10px">Con este número no podrá reservar: todos los horarios le salen ocupados.</div>
-  </div>
-  <div class="box"><h3 style="margin:0 0 8px;font-size:1.2em;text-transform:uppercase;letter-spacing:1px">Clientes bloqueados</h3><div id="cbLista"></div></div>`;
-  v.append(seg,h,c);
-  seg.onclick=e=>{const b=e.target.closest("button");if(!b)return;
-    $$("#bqSeg button").forEach(x=>x.classList.toggle("on",x===b));
-    h.hidden=b.dataset.m!=="h";c.hidden=b.dataset.m!=="c";
-    if(b.dataset.m==="c")cargarCB()};
-  $("#cbLista").onclick=e=>{const r=e.target.closest(".row[data-bc]");if(r){const t=r.dataset.bc;later(()=>abrirCB(t))}};
-})();
+/* ===== Bloqueo de clientes ===== */
+$("#cbLista").onclick=e=>{const r=e.target.closest(".row[data-bc]");if(r){const t=r.dataset.bc;later(()=>abrirCB(t))}};
 const normTel=s=>String(s||"").replace(/\D/g,"").slice(-8);
 function cbAutoTel(){
   const n=$("#cbNom").value.trim().toLowerCase();
@@ -1405,15 +1399,17 @@ document.addEventListener("click",e=>{
 });
 
 /* ---------- AGENDA sub-tabs ---------- */
-$("#agendaTabs")&&($("#agendaTabs").onclick=e=>{
-  const b=e.target.closest("button");if(!b)return;
-  $$("#agendaTabs button").forEach(x=>x.classList.toggle("on",x===b));
-  const a=b.dataset.a;
-  $("#agenda-clientes").hidden=a!=="clientes";
-  $("#agenda-calendario").hidden=a!=="calendario";
-  if(a==="calendario")pintaCal();
-  if(a==="clientes")pintaCli();
-});
+function subtabs(tabsId,panels,alMostrar){
+  const t=$("#"+tabsId);if(!t)return;
+  t.onclick=e=>{
+    const b=e.target.closest("button");if(!b)return;
+    $$("#"+tabsId+" button").forEach(x=>x.classList.toggle("on",x===b));
+    Object.keys(panels).forEach(k=>{$("#"+panels[k]).hidden=k!==b.dataset.a});
+    alMostrar(b.dataset.a);
+  };
+}
+subtabs("agendaTabs",{calendario:"agenda-calendario",bloqueos:"agenda-bloqueos"},a=>{if(a==="calendario")pintaCal();else cargarBloq()});
+subtabs("cliTabs",{lista:"cl-lista",bloq:"cl-bloq",fijos:"cl-fijos"},a=>{if(a==="lista")pintaCli();else if(a==="bloq")cargarCB()});
 
 /* ---------- CALENDARIO ---------- */
 S.calDia=hoy();
