@@ -325,8 +325,10 @@ label.l{display:block;font-style:italic;opacity:.8;font-size:.95em;margin:0 0 4p
 .cal-cell:hover{border-color:var(--oro);background:rgba(203,178,106,.1)}
 .cal-cell.today{border-color:var(--oro);box-shadow:0 0 0 1px var(--oro)}
 .cal-cell.other{opacity:.35}
-.cal-cell.has{background:rgba(46,180,110,.12);border-color:rgba(46,180,110,.35)}
-.cal-cell .dot{width:5px;height:5px;border-radius:50%;background:var(--oro);margin-top:2px}
+.cal-cell .dot{width:7px;height:7px;border-radius:50%;margin-top:3px}
+.dot.g{background:#2ecc71}.dot.y{background:#e8c24a}.dot.r{background:#e5534b}
+.ley{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;margin-top:12px;font-size:.8em;color:var(--suave)}
+.ley .dot{display:inline-block;margin:0 6px 0 0;vertical-align:middle}
 .cal-slots{display:flex;flex-direction:column;gap:6px;margin-top:10px}
 .cal-slot{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.2);cursor:pointer;transition:all .15s}
 .cal-slot:hover{border-color:var(--oro);background:rgba(203,178,106,.08)}
@@ -390,7 +392,7 @@ label.l{display:block;font-style:italic;opacity:.8;font-size:.95em;margin:0 0 4p
       </div>
       <div class="sum" id="perSum"></div>
       <div id="lista"></div>
-      <button class="btn sm ghost" style="margin-top:12px" onclick="later(formUsd)">+ Ingreso extra en USD</button>
+      <button class="btn sm ghost" style="margin-top:12px" onclick="later(abrirIngreso)">+ Corte o ingreso extra</button>
       <button class="btn sm ghost" style="margin-top:10px" onclick="later(abrirPrecios)">Precios de servicios</button>
     </div>
   </section>
@@ -968,27 +970,6 @@ async function cargarTasa(){
   el.textContent=S.tasa?"Dólar hoy: 1 USD = "+S.tasa+" CUP"+(S.tasaFecha&&S.tasaFecha!==hoy()?" · tasa del "+bonita(S.tasaFecha):""):"Sin tasa registrada";
 }
 const turnoExtra=()=>"Extra "+hms()+Math.floor(10+Math.random()*90);
-function formUsd(){
-  const dl=[...S.cli.values()].map(c=>`<option value="${esc(c.nombre)}">`).join("");
-  abrir(`<div class="sh"><h3>Cobro en USD</h3><button class="ico" onclick="cerrar()">&#10005;</button></div>
-  <input id="uNom" list="dlcU" placeholder="Nombre del cliente" autocomplete="off"><datalist id="dlcU">${dl}</datalist>
-  <input id="uTel" type="tel" inputmode="numeric" maxlength="8" placeholder="Teléfono (opcional)">
-  <input id="uCon" placeholder="Concepto (ej. corte)" maxlength="60">
-  <label class="l">Fecha</label><input id="uFec" type="date" value="${hoy()}" max="${hoy()}">
-  <label class="l">Monto en USD</label><input id="uMon" type="number" inputmode="decimal" placeholder="0.00" step="0.01">
-  <button class="btn" style="margin:0" id="uOk" onclick="guardarUsd()">Guardar en USD</button>`);
-}
-async function guardarUsd(){
-  const nombre=$("#uNom").value.trim()||"Ingreso extra",tel=$("#uTel").value.trim()||null,con=$("#uCon").value.trim()||"cobro",fec=$("#uFec").value,mon=num($("#uMon").value);
-  if(!(mon>0))return toast("Escribe el monto en dólares");
-  if(!fec)return toast("Elige la fecha");
-  if(tel&&!/^[0-9]{8}$/.test(tel))return toast("El teléfono debe tener 8 dígitos");
-  const b=$("#uOk");b.disabled=true;b.textContent="Guardando...";
-  const {error}=await sb.from("turnos").insert({fecha:fec,turno:turnoExtra(),estado:"ocupado",nombre,telefono:tel,reserva_id:crypto.randomUUID(),notificado:true,moneda:"USD",servicios:"USD: "+con,total:Math.round(mon),precio_esperado:mon,precio_cobrado:mon,propina:0,descuento:0,no_show:false,cancelado:false});
-  b.disabled=false;b.textContent="Guardar en USD";
-  if(error)return toast((error.message||"").includes("LIMITE_SEMANAL")?"Ese teléfono ya tiene 3 citas esta semana":"No se pudo guardar");
-  cerrar();toast("Guardado en USD");S.dia=fec;await recargar();
-}
 
 /* ---------- EDITAR / QUITAR COBRO ---------- */
 const sumaSel=()=>$$("#eSrv .chip.on").reduce((x,c)=>x+num(c.dataset.p),0);
@@ -1598,12 +1579,17 @@ function calMesHTML(ref){
     cur.setDate(start.getDate()+i);
     const f=iso(cur);
     const other=cur.getMonth()!==m;
-    const n=citasDeFecha(f).length;
-    h+=`<div class="cal-cell ${other?"other":""} ${f===hoy()?"today":""} ${n?"has":""}" onclick="S.calPer='dia';S.calDia='${f}';$$('#calPer button').forEach(x=>x.classList.toggle('on',x.dataset.p==='dia'));pintaCal()">
-      <b>${cur.getDate()}</b>${n?'<span class="dot"></span>':""}
+    let dot="";
+    if(!other&&f>=hoy()&&cur.getDay()!==0){
+      const occ=new Set(citasDeFecha(f).map(c=>c.turno));
+      const lib=slotsDelDia().filter(x=>!occ.has(x)).length;
+      dot=`<span class="dot ${lib>=5?"g":lib>=1?"y":"r"}"></span>`;
+    }
+    h+=`<div class="cal-cell ${other?"other":""} ${f===hoy()?"today":""}" onclick="S.calPer='dia';S.calDia='${f}';$$('#calPer button').forEach(x=>x.classList.toggle('on',x.dataset.p==='dia'));pintaCal()">
+      <b>${cur.getDate()}</b>${dot}
     </div>`;
   }
-  return h+"</div>";
+  return h+'</div><div class="ley"><span><i class="dot g"></i>5 o más libres</span><span><i class="dot y"></i>1 a 4 libres</span><span><i class="dot r"></i>Lleno</span></div>';
 }
 
 function abrirCitaCal(id){
