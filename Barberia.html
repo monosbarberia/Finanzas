@@ -766,14 +766,15 @@ async function precios(){
   const {data,error}=await sb.from("precios").select("servicio,precio,precio_usd,orden").order("orden");
   if(!error)S.precios=data||[];
 }
-let F={tipo:"corte",sel:new Set(),dirty:false};
+let F={tipo:"corte",sel:new Set()};
 function pintaChips(){
   const el=$("#iSrv");if(!el)return;
-  el.innerHTML=S.precios.map(p=>`<button type="button" class="chip" data-s="${esc(p.servicio)}" data-p="${p.precio}">${esc(p.servicio)} ${fmt(p.precio)}</button>`).join("");
+  el.innerHTML=(S.precios||[]).filter(p=>+p.precio_usd>0).map(p=>`<button type="button" class="chip${F.sel.has(p.servicio)?" on":""}" data-s="${esc(p.servicio)}" data-p="${p.precio_usd}">${esc(p.servicio)} ${fmtUsd(p.precio_usd)} USD</button>`).join("")||'<span style="opacity:.6">Sin servicios cargados</span>';
 }
 function abrirIngreso(){
   try{
-    F={tipo:"corte",sel:new Set(),dirty:false};
+    F={tipo:"corte",sel:new Set()};
+    CB={eUsd:0,eCup:0,oUsd:0,oCup:0,srv:F.sel,espTxt:"",manual:false};
     const dl=[...S.cli.values()].map(c=>`<option value="${esc(c.nombre)}">`).join("");
     abrir(`<div class="sh"><h3>Depositar</h3><button class="ico" onclick="cerrar()">&#10005;</button></div>
     <div class="seg" id="fSeg"><button class="on" data-t="corte">Corte extra</button><button data-t="extra">Ingreso extra</button></div>
@@ -782,15 +783,15 @@ function abrirIngreso(){
     <div class="chips" id="iSrv"></div></div>
     <div id="fExtra" hidden><input id="iCon" placeholder="Concepto (ej. venta de producto)" maxlength="60"></div>
     <label class="l">Fecha</label><input id="iFec" type="date" value="${hoy()}" max="${hoy()}">
-    <label class="l">Precio esperado</label><input id="iEsp" type="number" inputmode="decimal" placeholder="0" oninput="difer()">
-    <label class="l">Precio cobrado</label><input id="iCob" type="number" inputmode="decimal" placeholder="0" oninput="F.dirty=true;difer()">
-    <div class="dif" id="iDif"></div>
+    <div class="sum" id="cobEsp" style="margin-bottom:10px"></div>
+    ${formMonedas("","")}
     <button class="btn" style="margin:0" id="iOk" onclick="guardar()">Guardar</button>`);
-    $("#fSeg").onclick=e=>{const b=e.target.closest("button");if(!b)return;F.tipo=b.dataset.t;$$("#fSeg button").forEach(x=>x.classList.toggle("on",x===b));$("#fCorte").hidden=F.tipo!=="corte";$("#fExtra").hidden=F.tipo!=="extra"};
-    $("#iSrv").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;const s=b.dataset.s;F.sel.has(s)?F.sel.delete(s):F.sel.add(s);b.classList.toggle("on");
-      const t=$$("#iSrv .chip.on").reduce((x,c)=>x+num(c.dataset.p),0);$("#iEsp").value=t||"";if(!F.dirty)$("#iCob").value=t||"";difer()};
+    const sumaChips=()=>r2($$("#iSrv .chip.on").reduce((x,c)=>x+num(c.dataset.p),0));
+    $("#fSeg").onclick=e=>{const b=e.target.closest("button");if(!b)return;F.tipo=b.dataset.t;$$("#fSeg button").forEach(x=>x.classList.toggle("on",x===b));$("#fCorte").hidden=F.tipo!=="corte";$("#fExtra").hidden=F.tipo!=="extra";$("#cobEsp").hidden=F.tipo!=="corte";CB.eUsd=F.tipo==="corte"?sumaChips():0;cobReset()};
+    $("#iSrv").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;const s=b.dataset.s;F.sel.has(s)?F.sel.delete(s):F.sel.add(s);b.classList.toggle("on");CB.eUsd=sumaChips();cobReset()};
     pintaChips();
     precios().then(pintaChips).catch(()=>{});
+    cobReset();
   }catch(e){toast("Error: "+e.message)}
 }
 function autoTel(){const n=$("#iNom").value.trim().toLowerCase();const c=[...S.cli.values()].find(c=>(c.nombre||"").toLowerCase()===n);if(c&&c.tel&&!$("#iTel").value)$("#iTel").value=c.tel}
@@ -805,24 +806,25 @@ function difer(){
   $("#iDif").textContent=!c?"":[p?"Propina: "+fmt(p):"",d?"Descuento: "+fmt(d):""].filter(Boolean).join(" · ")||"Sin propina ni descuento";
 }
 async function guardar(){
-  const cob=num($("#iCob").value);let esp=num($("#iEsp").value);const fec=$("#iFec").value;
-  if(!(cob>0))return toast("Escribe cuánto cobraste");
+  const u=num($("#cobUsd").value),q=num($("#cobCup").value),T=tasa(),fec=$("#iFec").value;
+  if(!(u>0||q>0))return toast("Escribe cuánto cobraste");
   if(!fec)return toast("Elige la fecha");
-  if(!esp)esp=cob;
-  const k=calc(),pro=k.p,desc=(esp?Math.max(esp-(cob-pro),0):0);
-  let nombre,tel=null,serv;
+  if(u>0&&q>0&&CB.eUsd>0&&!T)return toast("No hay tasa registrada para combinar monedas");
+  let nombre,tel=null,serv,usdServ;
   if(F.tipo==="corte"){
     nombre=$("#iNom").value.trim();tel=$("#iTel").value.trim()||null;
     if(!nombre)return toast("Escribe el nombre del cliente");
     if(tel&&!/^[0-9]{8}$/.test(tel))return toast("El teléfono debe tener 8 dígitos");
-    serv=[...F.sel].join(", ")||"Corte extra";
+    serv=[...F.sel].join(", ")||"Corte extra";usdServ=serv;
   }else{
-    nombre="Ingreso extra";serv="Extra: "+($("#iCon").value.trim()||"ingreso");
+    const con=$("#iCon").value.trim()||"ingreso";
+    nombre="Ingreso extra";serv="Extra: "+con;usdServ="USD: "+con;
   }
-  const row={fecha:fec,turno:"Extra "+hms(),estado:"ocupado",nombre,telefono:tel,reserva_id:crypto.randomUUID(),notificado:true,
-    servicios:serv,total:Math.round(esp),precio_esperado:esp,precio_cobrado:cob,propina:pro,descuento:desc,no_show:false,cancelado:false};
+  const cc=calcCobro(F.tipo==="corte"?CB.eUsd:0,0,u,q,T);
+  const base={fecha:fec,estado:"ocupado",nombre,telefono:tel,notificado:true,no_show:false,cancelado:false};
+  const rows=filasPago(cc,u,q,base,usdServ,F.tipo==="corte"&&cc.usd?"Complemento CUP: "+serv:serv);
   const b=$("#iOk");b.disabled=true;b.textContent="Guardando...";
-  const {error}=await sb.from("turnos").insert(row);
+  const {error}=await sb.from("turnos").insert(rows);
   b.disabled=false;b.textContent="Guardar";
   if(error){
     if((error.message||"").includes("LIMITE_SEMANAL"))toast("Ese teléfono ya tiene 3 citas esta semana");
@@ -830,7 +832,7 @@ async function guardar(){
     else toast("No se pudo guardar");
     return;
   }
-  cerrar();toast("Guardado");S.dia=fec;await recargar();
+  cerrar();toast(rows.length>1?"Guardado en USD y CUP":"Guardado");S.dia=fec;await recargar();
 }
 
 /* ---------- BLOQUEOS ---------- */
@@ -994,55 +996,40 @@ async function cobrarDeuda(k){
   const item=c?(c.items||[]).find(x=>x.k===k):null;
   if(!item)return toast("No se encontró la deuda");
   const esp=item.esp||0;
+  CB={eUsd:0,eCup:esp,oUsd:0,oCup:esp,srv:null,espTxt:fmt(esp),manual:false};
   abrir(`<div class="sh"><h3>Cobrar no-show</h3><button class="ico" onclick="cerrar()">✕</button></div>
     <p style="color:var(--suave);margin:0 0 10px">${bonita(item.fecha)} · ${esc(item.serv||"")}</p>
     <label class="l">Fecha del cobro</label>
     <input id="dFec" type="date" value="${hoy()}" max="${hoy()}">
-    <label class="l">Monto a cobrar</label>
-    <input id="dCob" type="number" inputmode="decimal" value="${esp||""}" placeholder="0">
-    <div class="dif" style="margin-bottom:8px">Se registra el cobro en el día elegido y se quita el no-show</div>
+    <div class="sum">Deuda: <b>${fmt(esp)}</b></div>
+    ${formMonedas("",esp)}
     <button class="btn" id="dOk" onclick="guardarDeuda('${esc(item.k)}')">Confirmar cobro</button>`);
+  diffCob();
 }
 async function guardarDeuda(k){
-  const cob=num($("#dCob").value);
-  const fec=$("#dFec").value;
-  if(!(cob>0))return toast("Escribe el monto");
+  const u=num($("#cobUsd").value),q=num($("#cobCup").value),T=tasa(),fec=$("#dFec").value;
+  if(!(u>0||q>0))return toast("Escribe el monto");
   if(!fec)return toast("Elige la fecha del cobro");
+  if(u>0&&!T)return toast("No hay tasa registrada para cobrar en USD");
   const c=S.cli.get(S.ekey);
   const item=c?(c.items||[]).find(x=>x.k===k):null;
   if(!item)return toast("No se encontró el registro");
   const b=$("#dOk");b.disabled=true;b.textContent="Guardando...";
-
-  // 1) Marcar el no-show original como pagado y quitar bandera no-show
+  const fin=()=>{b.disabled=false;b.textContent="Confirmar cobro"};
+  // 1) Quitar el no-show original
   const patch={no_show_cobrado:true,no_show:false};
   let err=null;
   if(item.rid)err=(await sb.from("turnos").update(patch).eq("reserva_id",item.rid)).error;
   else if(item.id)err=(await sb.from("turnos").update(patch).eq("id",item.id)).error;
   else err={message:"Sin id de registro"};
-  if(err){b.disabled=false;b.textContent="Confirmar cobro";return toast("Error: "+err.message)}
-
-  // 2) Crear cobro en el día seleccionado (cuenta en el total de ese día)
-  const row={
-    fecha:fec,
-    turno:"Extra "+(typeof hms==="function"?hms():"cobro"),
-    estado:"ocupado",
-    nombre:c.nombre||item.nombre||"Cliente",
-    telefono:c.tel||item.tel||null,
-    reserva_id:crypto.randomUUID(),
-    notificado:true,
-    servicios:"Cobro no-show ("+bonita(item.fecha)+")",
-    total:Math.round(cob),
-    precio_esperado:item.esp||cob,
-    precio_cobrado:cob,
-    propina:0,
-    descuento:0,
-    no_show:false,
-    no_show_cobrado:true,
-    cancelado:false
-  };
-  const ins=await sb.from("turnos").insert([row]);
-  b.disabled=false;b.textContent="Confirmar cobro";
-  if(ins.error)return toast("No-show quitado, pero falló el cobro del día: "+ins.error.message);
+  if(err){fin();return toast("Error: "+err.message)}
+  // 2) Registrar el cobro (1 o 2 monedas) en el día elegido
+  const txt="Cobro no-show ("+bonita(item.fecha)+")";
+  const base={fecha:fec,estado:"ocupado",nombre:c.nombre||item.nombre||"Cliente",telefono:c.tel||item.tel||null,notificado:true,no_show:false,no_show_cobrado:true,cancelado:false};
+  const cc=calcCobro(0,item.esp||0,u,q,T);
+  const ins=await sb.from("turnos").insert(filasPago(cc,u,q,base,txt,cc.usd?"Complemento CUP: "+txt:txt));
+  fin();
+  if(ins.error)return toast("No-show quitado, pero falló el cobro: "+ins.error.message);
   toast("Cobrado el "+bonita(fec)+" · no-show quitado");
   cerrar();recargar();
 }
@@ -1050,50 +1037,39 @@ async function cobrarTodasDeudas(){
   const c=S.cli.get(S.ekey);if(!c)return;
   const deudas=(c.items||[]).filter(g=>g.ns&&!g.nsc);
   if(!deudas.length)return toast("No hay deudas");
+  const total=deudas.reduce((x,g)=>x+(g.esp||0),0);
+  CB={eUsd:0,eCup:total,oUsd:0,oCup:total,srv:null,espTxt:fmt(total),manual:false};
   abrir(`<div class="sh"><h3>Cobrar todas las deudas</h3><button class="ico" onclick="cerrar()">✕</button></div>
-    <p style="color:var(--suave);margin:0 0 10px">${deudas.length} no-show · total ${fmt(c.deuda)}</p>
+    <p style="color:var(--suave);margin:0 0 10px">${deudas.length} no-show · total ${fmt(total)}</p>
     <label class="l">Fecha del cobro</label>
     <input id="dFecAll" type="date" value="${hoy()}" max="${hoy()}">
-    <div class="dif" style="margin-bottom:8px">Todos los cobros se registran en ese día y se quitan los no-show</div>
+    ${formMonedas("",total)}
     <button class="btn" id="dOkAll" onclick="guardarTodasDeudas()">Confirmar todo</button>`);
+  diffCob();
 }
 async function guardarTodasDeudas(){
   const c=S.cli.get(S.ekey);if(!c)return;
   const deudas=(c.items||[]).filter(g=>g.ns&&!g.nsc);
-  const fec=$("#dFecAll").value;
-  if(!fec)return toast("Elige la fecha del cobro");
+  const u=num($("#cobUsd").value),q=num($("#cobCup").value),T=tasa(),fec=$("#dFecAll").value;
   if(!deudas.length)return toast("No hay deudas");
+  if(!(u>0||q>0))return toast("Escribe el monto");
+  if(!fec)return toast("Elige la fecha del cobro");
+  if(u>0&&!T)return toast("No hay tasa registrada para cobrar en USD");
   const b=$("#dOkAll");b.disabled=true;b.textContent="Guardando...";
-  let ok=0,fail=0;
-  for(const item of deudas){
-    const cob=item.esp||0;
-    if(!(cob>0)){fail++;continue}
-    const patch={no_show_cobrado:true,no_show:false};
-    let err=null;
-    if(item.rid)err=(await sb.from("turnos").update(patch).eq("reserva_id",item.rid)).error;
-    else if(item.id)err=(await sb.from("turnos").update(patch).eq("id",item.id)).error;
-    else err=true;
-    if(err){fail++;continue}
-    const row={
-      fecha:fec,
-      turno:"Extra "+(typeof hms==="function"?hms():"cobro"),
-      estado:"ocupado",
-      nombre:c.nombre||"Cliente",
-      telefono:c.tel||null,
-      reserva_id:crypto.randomUUID(),
-      notificado:true,
-      servicios:"Cobro no-show ("+bonita(item.fecha)+")",
-      total:Math.round(cob),
-      precio_esperado:item.esp||cob,
-      precio_cobrado:cob,
-      propina:0,descuento:0,no_show:false,no_show_cobrado:true,cancelado:false
-    };
-    const ins=await sb.from("turnos").insert([row]);
-    if(ins.error)fail++;else ok++;
-  }
-  b.disabled=false;b.textContent="Confirmar todo";
-  toast(ok?"Cobradas: "+ok+(fail?" · fallidas: "+fail:""):"No se pudo cobrar");
-  cerrar();recargar();
+  const fin=()=>{b.disabled=false;b.textContent="Confirmar todo"};
+  const patch={no_show_cobrado:true,no_show:false};
+  const rids=[...new Set(deudas.map(g=>g.rid).filter(Boolean))],ids=deudas.filter(g=>!g.rid).map(g=>g.id);
+  let err=null;
+  if(rids.length)err=(await sb.from("turnos").update(patch).in("reserva_id",rids)).error;
+  if(!err&&ids.length)err=(await sb.from("turnos").update(patch).in("id",ids)).error;
+  if(err){fin();return toast("Error: "+err.message)}
+  const total=deudas.reduce((x,g)=>x+(g.esp||0),0),txt="Cobro no-show ("+deudas.length+" turnos)";
+  const base={fecha:fec,estado:"ocupado",nombre:c.nombre||"Cliente",telefono:c.tel||null,notificado:true,no_show:false,no_show_cobrado:true,cancelado:false};
+  const cc=calcCobro(0,total,u,q,T);
+  const ins=await sb.from("turnos").insert(filasPago(cc,u,q,base,txt,cc.usd?"Complemento CUP: "+txt:txt));
+  fin();
+  if(ins.error)return toast("No-shows quitados, pero falló el cobro: "+ins.error.message);
+  toast("Deudas cobradas");cerrar();recargar();
 }
 
 function editCobro(k){
@@ -1402,6 +1378,31 @@ async function guardarPrecios(){
   cerrar();toast("Precios guardados");
 }
 
+/* ---------- COBRO EN DOS MONEDAS (motor común) ---------- */
+function calcCobro(eUsd,eCup,u,q,T){
+  const dif=(esp,cob)=>({esp,propina:r2(Math.max(cob-esp,0)),descuento:r2(Math.max(esp-cob,0))});
+  if(!(eUsd>0)&&!(eCup>0))return {usd:u>0?{esp:u,propina:0,descuento:0}:null,cup:q>0?{esp:q,propina:0,descuento:0}:null};
+  const e=eUsd>0?(T?Math.round(eUsd*T):0):eCup;
+  const expUsd=eUsd>0?eUsd:(T?eCup/T:u);
+  if(u>0&&!(q>0))return {usd:dif(r2(expUsd),u),cup:null};
+  if(!(u>0)){const esp=e>0?e:q;return {usd:null,cup:dif(esp,q)}}
+  const part=r2(Math.min(u,expUsd)),rem=Math.max(e-Math.round(part*T),0);
+  return {usd:{esp:part,propina:r2(u-part),descuento:0},cup:dif(rem,q)};
+}
+// Crea 1 o 2 filas (USD y/o CUP). Si son dos, la de CUP queda ligada a la de USD para borrarse juntas.
+function filasPago(cc,u,q,base,usdServ,cupServ){
+  const rid1=crypto.randomUUID(),rid2=crypto.randomUUID(),rows=[];
+  if(cc.usd)rows.push({...base,turno:turnoExtra(),reserva_id:rid1,moneda:"USD",servicios:usdServ,total:Math.round(u),precio_esperado:cc.usd.esp,precio_cobrado:u,propina:cc.usd.propina,descuento:cc.usd.descuento});
+  if(cc.cup)rows.push({...base,turno:turnoExtra()+(cc.usd?"b":""),reserva_id:cc.usd?rid2:rid1,reserva_origen:cc.usd?rid1:null,moneda:"CUP",servicios:cupServ,total:Math.round(q),precio_esperado:cc.cup.esp,precio_cobrado:q,propina:cc.cup.propina,descuento:cc.cup.descuento});
+  return rows;
+}
+const formMonedas=(usd,cup)=>`<label class="l">Precio cobrado</label>
+    <div class="grid2" style="margin:0 0 4px">
+      <div><label class="l">USD</label><input id="cobUsd" type="number" inputmode="decimal" step="0.01" placeholder="0.00" value="${usd||""}" oninput="cobAuto()"></div>
+      <div><label class="l">CUP</label><input id="cobCup" type="number" inputmode="decimal" placeholder="0" value="${cup||""}" oninput="CB.manual=true;diffCob()"></div>
+    </div>
+    <div class="dif" id="cobDif"></div>`;
+
 /* ---------- FAB ---------- */
 function toggleFab(){
   const btn=$("#fabBtn"),menu=$("#fabMenu");
@@ -1580,7 +1581,7 @@ function calMesHTML(ref){
     const f=iso(cur);
     const other=cur.getMonth()!==m;
     let dot="";
-    if(!other&&f>=hoy()&&cur.getDay()!==0){
+    if(!other&&cur.getDay()!==0){
       const occ=new Set(citasDeFecha(f).map(c=>c.turno));
       const lib=slotsDelDia().filter(x=>!occ.has(x)).length;
       dot=`<span class="dot ${lib>=5?"g":lib>=1?"y":"r"}"></span>`;
