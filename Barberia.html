@@ -391,6 +391,7 @@ label.l{display:block;font-style:italic;opacity:.8;font-size:.95em;margin:0 0 4p
       <div class="sum" id="perSum"></div>
       <div id="lista"></div>
       <button class="btn sm ghost" style="margin-top:12px" onclick="later(formUsd)">+ Ingreso extra en USD</button>
+      <button class="btn sm ghost" style="margin-top:10px" onclick="later(abrirPrecios)">Precios de servicios</button>
     </div>
   </section>
 
@@ -1220,9 +1221,9 @@ function fechasFijas(ini,fin,fr){
 }
 function fjLimpia(){FJ.pre=null;const p=$("#fPrev");if(p)p.innerHTML=""}
 function fjAutoTel(){const n=$("#fNom").value.trim().toLowerCase();const c=[...S.cli.values()].find(c=>(c.nombre||"").toLowerCase()===n);if(c&&c.tel&&!$("#fTel").value)$("#fTel").value=c.tel}
-function fjTotal(){const t=$$("#fSrv .chip.on").reduce((x,c)=>x+num(c.dataset.p),0);$("#fTot").textContent=t?"Total por cita: "+fmt(t):"";return t}
+function fjTotal(){const t=r2($$("#fSrv .chip.on").reduce((x,c)=>x+num(c.dataset.p),0));$("#fTot").textContent=t?"Total por cita: "+totTxt(t):"";return t}
 function pintaServFj(){
-  $("#fSrv").innerHTML=S.precios.map(p=>`<button type="button" class="chip${FJ.serv.has(p.servicio)?" on":""}" data-s="${esc(p.servicio)}" data-p="${p.precio}">${esc(p.servicio)} ${fmt(p.precio)}</button>`).join("");
+  $("#fSrv").innerHTML=S.precios.filter(p=>+p.precio_usd>0).map(p=>`<button type="button" class="chip${FJ.serv.has(p.servicio)?" on":""}" data-s="${esc(p.servicio)}" data-p="${p.precio_usd}">${esc(p.servicio)} ${fmtUsd(p.precio_usd)} USD</button>`).join("");
 }
 function initFijos(){
   $("#fIni").min=hoy();$("#fIni").value=hoy();$("#fFin").min=hoy();
@@ -1266,9 +1267,10 @@ async function fjAgendar(){
   const p=FJ.pre;if(!p||!p.fechas.length)return;
   const b=$("#fOk");b.disabled=true;b.textContent="Agendando...";
   const {data,error}=await sb.rpc("agendar_fijo",{p_nombre:p.nom,p_telefono:p.tel,p_fechas:p.fechas,p_horas:p.horas,
-    p_servicios:p.serv.join(", "),p_total:p.total,p_pendiente:$("#fPen").checked});
+    p_servicios:p.serv.join(", "),p_total:0,p_pendiente:$("#fPen").checked});
   if(error){b.disabled=false;b.textContent="Agendar";
     return toast((error.message||"").includes("LIMITE_SEMANAL")?"Ese teléfono ya tiene 3 citas en una semana":"No se pudo agendar")}
+  await totalUsdFijo(p.nom,p.tel,p.fechas,p.horas,p.total);
   const om=(data&&data.omitidas)||[];
   toast(`${data.creadas} citas agendadas`+(om.length?` · ${om.length} omitidas`:""));
   fjLimpia();cargarBloq();
@@ -1382,6 +1384,41 @@ async function desbloquearCliente(){
   const {error}=await sb.from("clientes_bloqueados").delete().eq("telefono",S.cbSel);
   if(error)return toast("No se pudo desbloquear");
   cerrar();toast("Cliente desbloqueado");cargarCB();
+}
+
+/* ---------- PRECIOS MAESTROS (USD) ---------- */
+const totTxt=t=>fmtUsd(t)+" USD"+(tasa()?" (= "+fmt(t*tasa())+" CUP)":"");
+async function totalUsdFijo(nombre,tel,fechas,horas,usd){
+  let q=sb.from("turnos").update({total_usd:usd}).eq("nombre",nombre).in("fecha",fechas).in("turno",horas).is("total_usd",null);
+  q=tel?q.eq("telefono",tel):q.is("telefono",null);
+  const {error}=await q;if(error)toast("Citas creadas, pero no se guardó el total en USD");
+}
+function deudaAviso(c){
+  const cl=S.cli.get(keyCli(c.telefono,c.nombre));
+  if(!cl||!cl.nDeuda)return "";
+  return `<div class="alert" style="text-align:left">Debe ${cl.nDeuda} turno${cl.nDeuda>1?"s":""} por no asistir: ${fmt(cl.deuda)}<br><button type="button" class="chip" style="margin-top:8px" data-ck="${esc(cl.key)}" onclick="const k=this.dataset.ck;later(()=>ficha(k))">Ver y cobrar deuda</button></div>`;
+}
+async function abrirPrecios(){
+  S.precios=[];try{await precios()}catch(e){}
+  const l=(S.precios||[]).filter(p=>p.precio_usd!=null);
+  abrir(`<div class="sh"><h3>Precios de servicios</h3><button class="ico" onclick="cerrar()">&#10005;</button></div>
+  <div class="sum">Precios en USD. La web de reservas y el admin los toman de aquí.</div>
+  ${l.map(p=>`<label class="l">${esc(p.servicio)}</label><input class="pp" data-s="${esc(p.servicio)}" type="number" inputmode="decimal" step="0.01" value="${nn(p.precio_usd)}">`).join("")||'<div class="empty">No hay servicios con precio en USD</div>'}
+  <button class="btn" id="ppOk" style="margin-bottom:0" onclick="guardarPrecios()">Guardar precios</button>`);
+}
+async function guardarPrecios(){
+  const its=$$("#sheet .pp");
+  if(its.some(i=>!(num(i.value)>0)))return toast("Cada precio debe ser mayor que 0");
+  const b=$("#ppOk");b.disabled=true;b.textContent="Guardando...";
+  let err=false;
+  for(const i of its){
+    const {data,error}=await sb.from("precios").update({precio_usd:num(i.value)}).eq("servicio",i.dataset.s).select("servicio");
+    if(error||!(data||[]).length){err=true;break}
+  }
+  b.disabled=false;b.textContent="Guardar precios";
+  if(err)return toast("No se pudo guardar. Falta el permiso en Supabase");
+  S.precios=[];try{await precios()}catch(e){}
+  cerrar();toast("Precios guardados");
 }
 
 /* ---------- FAB ---------- */
@@ -1514,31 +1551,34 @@ function calDiaHTML(f){
 }
 
 function calSemHTML(lunesStr){
+  const slots=slotsDelDia();
   let h="";
-  // Lun a Sáb (0..5)
   for(let i=0;i<6;i++){
-    const f=addDays(lunesStr,i);
-    const d=new Date(f+"T12:00:00");
-    const citas=citasDeFecha(f).sort((a,b)=>mins(a.turno)-mins(b.turno));
-    const isToday=f===hoy();
+    const f=addDays(lunesStr,i),d=new Date(f+"T12:00:00"),isToday=f===hoy(),pasado=f<hoy();
+    const by={};citasDeFecha(f).forEach(c=>{if(!by[c.turno])by[c.turno]=c});
+    const nCitas=new Set(Object.values(by).filter(c=>c.nombre).map(c=>c.reserva_id||c.id)).size;
+    const nLibres=slots.filter(x=>!by[x]).length;
     h+=`<div class="box" style="padding:14px;margin-bottom:10px;${isToday?"border-color:var(--oro);box-shadow:0 0 0 1px var(--oro)":""}">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
         <b style="color:var(--oro);letter-spacing:1px">${DIAS[d.getDay()]} ${d.getDate()} ${MESES[d.getMonth()]}</b>
-        <small style="color:var(--suave)">${citas.length?citas.length+" cita"+(citas.length>1?"s":""):"Libre"}</small>
+        <small style="color:var(--suave)">${nCitas} cita${nCitas!==1?"s":""}${pasado?"":" · "+nLibres+" libre"+(nLibres!==1?"s":"")}</small>
       </div>`;
-    if(!citas.length){
-      h+=`<div style="opacity:.5;font-style:italic;padding:6px 0">Sin reservas</div>`;
-    }else{
-      citas.forEach(c=>{
-        const ns=!!c.no_show, cob=c.precio_cobrado!=null;
-        let badge=ns?"No-show":(cob?"Cobrado":"Pendiente");
-        let col=ns?"var(--bad)":(cob?"#2ecc71":"var(--oro)");
-        h+=`<div onclick="abrirCitaCal('${c.reserva_id||c.id}')" style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid rgba(214,190,112,.12);cursor:pointer">
-          <div><b style="font-size:.95em">${esc(c.turno||"")}</b> · ${esc(c.nombre)}<br><small style="color:var(--suave)">${esc(c.servicios||"")}</small></div>
-          <span style="font-size:.72em;letter-spacing:.5px;text-transform:uppercase;color:${col};border:1px solid ${col};border-radius:20px;padding:2px 8px">${badge}</span>
-        </div>`;
-      });
-    }
+    slots.forEach(t=>{
+      const c=by[t],fila="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-top:1px solid rgba(214,190,112,.12);cursor:pointer";
+      const tag=(txt,col,st)=>`<span style="font-size:.72em;letter-spacing:.5px;text-transform:uppercase;color:${col};border:1px ${st||"solid"} ${col};border-radius:20px;padding:2px 8px">${txt}</span>`;
+      if(!c){
+        if(pasado)return;
+        h+=`<div onclick="abrirNuevaCita('${f}','${t}')" style="${fila};opacity:.75"><b style="font-size:.95em">${t}</b>${tag("Libre","var(--suave)","dashed")}</div>`;
+      }else if(!c.nombre){
+        h+=`<div style="${fila};cursor:default;opacity:.7"><b style="font-size:.95em">${t}</b>${tag("Bloqueado","var(--bad)")}</div>`;
+      }else{
+        const ns=!!c.no_show,cob=c.precio_cobrado!=null;
+        const col=ns?"var(--bad)":(cob?"#2ecc71":"var(--oro)");
+        h+=`<div onclick="abrirCitaCal('${c.reserva_id||c.id}')" style="${fila}">
+          <div><b style="font-size:.95em">${esc(t)}</b> · ${esc(c.nombre)}<br><small style="color:var(--suave)">${esc(c.servicios||"")}</small></div>
+          ${tag(ns?"No-show":(cob?"Cobrado":"Pendiente"),col)}</div>`;
+      }
+    });
     h+=`</div>`;
   }
   return h;
@@ -1617,6 +1657,7 @@ async function cobrarCita(id,vuelve){
   CB={eUsd,eCup,oUsd:eUsd,oCup:eCup,srv:null,espTxt:esperadoTxt(c),manual:false,vuelve:!!vuelve};
   abrir(`<div class="sh"><h3>Cobrar</h3><button class="ico" onclick="cerrar()">✕</button></div>
     <p style="color:var(--suave);margin:0 0 6px">${esc(c.nombre)} · ${esc(c.turno||"")}</p>
+    ${deudaAviso(c)}
     <div class="sum" id="cobEsp" style="margin-bottom:10px">Precio esperado: <b>${esperadoTxt(c)}</b></div>
     <label class="rem" style="margin:0 0 12px"><input type="checkbox" id="cobHizo" checked onchange="cobHizo()"><span>Se hizo lo que reservó</span></label>
     <div id="cobSrv" hidden><label class="l">¿Qué se hizo?</label><div class="chips" id="cobChips" onclick="cobChip(event)"></div></div>
@@ -1758,7 +1799,7 @@ function abrirNuevaCita(fecha,turno){
   // servicios
   const pintaNSrv=()=>{
     const el=$("#nSrv");if(!el)return;
-    el.innerHTML=(S.precios||[]).map(p=>`<button type="button" class="chip" data-s="${esc(p.servicio)}" data-p="${p.precio}">${esc(p.servicio)} ${fmt(p.precio)}</button>`).join("")||'<span style="opacity:.6">Sin servicios cargados</span>';
+    el.innerHTML=(S.precios||[]).filter(p=>+p.precio_usd>0).map(p=>`<button type="button" class="chip" data-s="${esc(p.servicio)}" data-p="${p.precio_usd}">${esc(p.servicio)} ${fmtUsd(p.precio_usd)} USD</button>`).join("")||'<span style="opacity:.6">Sin servicios cargados</span>';
   };
   pintaNSrv();
   if(!(S.precios&&S.precios.length)&&typeof precios==="function")precios().then(pintaNSrv).catch(()=>{});
@@ -1769,7 +1810,7 @@ function abrirNuevaCita(fecha,turno){
     NC.sel.has(s)?NC.sel.delete(s):NC.sel.add(s);
     b.classList.toggle("on");
     const t=[...$$("#nSrv .chip.on")].reduce((x,c)=>x+num(c.dataset.p),0);
-    $("#nTot").textContent=t?"Total: "+fmt(t):"";
+    $("#nTot").textContent=t?"Total: "+totTxt(t):"";
   };
 
   // fijo toggle
@@ -1812,7 +1853,7 @@ async function guardarNuevaCita(){
   const horaEl=$$("#nHoras .chip.on")[0];
   const turno=horaEl?horaEl.dataset.s:"";
   const serv=[...NC.sel].join(", ")||"Cita";
-  const pre=[...$$("#nSrv .chip.on")].reduce((x,c)=>x+num(c.dataset.p),0);
+  const pre=r2([...$$("#nSrv .chip.on")].reduce((x,c)=>x+num(c.dataset.p),0));
   if(!nombre)return toast("Escribe el nombre");
   if(!fecha||!turno)return toast("Elige fecha y hora disponible");
   if(!NC.sel.size)return toast("Elige al menos un servicio");
@@ -1829,10 +1870,11 @@ async function guardarNuevaCita(){
     try{
       const {data,error}=await sb.rpc("agendar_fijo",{
         p_nombre:nombre,p_telefono:tel,p_fechas:fechas,p_horas:[turno],
-        p_servicios:serv,p_total:pre,p_pendiente:true
+        p_servicios:serv,p_total:0,p_pendiente:true
       });
       b.disabled=false;b.textContent="Agendar";
       if(error)return toast((error.message||"").includes("LIMITE_SEMANAL")?"Ese teléfono ya tiene 3 citas en una semana":"No se pudo agendar: "+(error.message||""));
+      await totalUsdFijo(nombre,tel,fechas,[turno],pre);
       const om=(data&&data.omitidas)||[];
       toast(om.length?`Agendado (${om.length} omitidas por ocupación)`:"Citas fijas agendadas");
       cerrar();recargar();
@@ -1842,7 +1884,7 @@ async function guardarNuevaCita(){
 
   // Cita normal (una sola)
   const row={fecha,turno,estado:"ocupado",nombre,telefono:tel,reserva_id:crypto.randomUUID(),
-    notificado:true,servicios:serv,total:pre,precio_esperado:pre,precio_cobrado:null,propina:0,descuento:0,no_show:false,cancelado:false};
+    notificado:true,servicios:serv,total:0,total_usd:pre,precio_cobrado:null,propina:0,descuento:0,no_show:false,cancelado:false};
   const {error}=await sb.from("turnos").insert([row]);
   b.disabled=false;b.textContent="Agendar";
   if(error)return toast("Error: "+error.message);
