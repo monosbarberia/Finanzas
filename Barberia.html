@@ -327,8 +327,6 @@ label.l{display:block;font-style:italic;opacity:.8;font-size:.95em;margin:0 0 4p
 .cal-cell.other{opacity:.35}
 .cal-cell .dot{width:7px;height:7px;border-radius:50%;margin-top:3px}
 .dot.g{background:#2ecc71}.dot.y{background:#e8c24a}.dot.r{background:#e5534b}
-.ley{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;margin-top:12px;font-size:.8em;color:var(--suave)}
-.ley .dot{display:inline-block;margin:0 6px 0 0;vertical-align:middle}
 .cal-slots{display:flex;flex-direction:column;gap:6px;margin-top:10px}
 .cal-slot{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.2);cursor:pointer;transition:all .15s}
 .cal-slot:hover{border-color:var(--oro);background:rgba(203,178,106,.08)}
@@ -341,6 +339,51 @@ label.l{display:block;font-style:italic;opacity:.8;font-size:.95em;margin:0 0 4p
 .cal-slot .info b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cal-slot .info small{display:block;color:var(--suave);font-size:.85em}
 .cal-slot .estado{font-size:.72em;letter-spacing:.5px;text-transform:uppercase;padding:3px 8px;border-radius:20px;border:1px solid}
+
+/* ===== Ventanas, menús y animaciones ===== */
+.dot.k{background:#000;box-shadow:0 0 0 1px rgba(243,234,210,.6)}
+.sheet{text-align:left;animation:up .42s cubic-bezier(.2,1.1,.3,1)}
+@keyframes up{0%{transform:translateY(100%)}70%{transform:translateY(-8px)}100%{transform:none}}
+.ov.out{animation:fdo .26s ease forwards}
+.ov.out .sheet{animation:down .26s cubic-bezier(.5,0,.9,.5) forwards}
+@keyframes fdo{to{opacity:0}}
+@keyframes down{to{transform:translateY(100%)}}
+.sh h3{font-size:1.75em;line-height:1.1;text-align:left}
+.sheet .sum,.sheet .dif,.sheet .alert,.sheet p{text-align:left}
+.frow{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 0;border-bottom:1px solid rgba(214,190,112,.14)}
+.frow span{color:var(--suave);font-style:italic}
+.frow b{color:#fff;text-align:right;font-weight:600}
+.btn.xs{font-size:.9em;padding:10px;margin:0}
+.view.sale{animation:out .15s ease forwards}
+.view.on.sale>*{animation:none!important}
+@keyframes out{to{opacity:0;transform:translateY(-6px)}}
+#agenda-calendario,#agenda-bloqueos,#cl-lista,#cl-bloq,#cl-fijos{animation:in .28s ease}
+#cliLista{max-height:640px;overflow-y:auto;overscroll-behavior:contain;padding-right:8px;scrollbar-width:thin;scrollbar-color:rgba(203,178,106,.65) transparent}
+#cliLista::-webkit-scrollbar{width:5px}
+#cliLista::-webkit-scrollbar-thumb{background:rgba(203,178,106,.65);border-radius:3px}
+.pos{display:inline-block;min-width:28px;color:var(--oro);font-weight:700}
+.sug{margin:-6px 0 12px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:rgba(0,0,0,.4)}
+.sug-i{display:block;width:100%;text-align:left;padding:10px 12px;background:none;border:0;border-bottom:1px solid rgba(214,190,112,.14);color:var(--crema)}
+.sug-i:last-child{border:0}
+.sug-i b{display:block}.sug-i small{color:var(--suave)}
+.fab-back{position:fixed;inset:0;z-index:55;opacity:0;pointer-events:none;transition:opacity .35s ease;
+  background:radial-gradient(120% 80% at 85% 100%,rgba(46,180,110,.25),rgba(10,30,20,.3) 60%),rgba(8,22,14,.25);
+  backdrop-filter:blur(18px) saturate(1.7) brightness(1.05);-webkit-backdrop-filter:blur(18px) saturate(1.7) brightness(1.05)}
+.fab-back.on{opacity:1;pointer-events:auto}
+.fab-item{animation:none;width:170px;justify-content:center;padding:13px 18px}
+.fab-menu.show .fab-item{animation:fabPop .5s ease-out both}
+.fab-menu.show .fab-item:nth-child(4){animation-delay:.02s}
+.fab-menu.show .fab-item:nth-child(3){animation-delay:.07s}
+.fab-menu.show .fab-item:nth-child(2){animation-delay:.12s}
+.fab-menu.show .fab-item:nth-child(1){animation-delay:.17s}
+.fab-menu.closing{opacity:1;transform:none;pointer-events:none}
+.fab-menu.closing .fab-item{animation:fabOut .28s ease-in both}
+.fab-menu.closing .fab-item:nth-child(1){animation-delay:.12s}
+.fab-menu.closing .fab-item:nth-child(2){animation-delay:.08s}
+.fab-menu.closing .fab-item:nth-child(3){animation-delay:.04s}
+.fab-menu.closing .fab-item:nth-child(4){animation-delay:0s}
+@keyframes fabPop{0%{opacity:0;transform:translateY(26px) scale(.7)}55%{opacity:1;transform:translateY(-8px) scale(1.07)}78%{transform:translateY(2px) scale(.97)}100%{opacity:1;transform:none}}
+@keyframes fabOut{0%{opacity:1;transform:none}30%{transform:translateY(-6px) scale(1.04)}100%{opacity:0;transform:translateY(22px) scale(.7)}}
 
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -392,7 +435,6 @@ label.l{display:block;font-style:italic;opacity:.8;font-size:.95em;margin:0 0 4p
       </div>
       <div class="sum" id="perSum"></div>
       <div id="lista"></div>
-      <button class="btn sm ghost" style="margin-top:12px" onclick="later(abrirIngreso)">+ Corte o ingreso extra</button>
       <button class="btn sm ghost" style="margin-top:10px" onclick="later(abrirPrecios)">Precios de servicios</button>
     </div>
   </section>
@@ -405,7 +447,7 @@ label.l{display:block;font-style:italic;opacity:.8;font-size:.95em;margin:0 0 4p
     <div id="agenda-calendario">
       <div class="box">
         <div class="seg" id="calPer">
-          <button data-p="dia" class="on">Día</button>
+          <button data-p="dia" class="on">Hoy</button>
           <button data-p="sem">Semana</button>
           <button data-p="mes">Mes</button>
         </div>
@@ -450,12 +492,13 @@ label.l{display:block;font-style:italic;opacity:.8;font-size:.95em;margin:0 0 4p
       <div class="box">
         <input id="cBus" type="text" placeholder="Buscar cliente" oninput="pintaCli()">
         <div class="seg" id="cliSeg"><button data-f="todos" class="on">Todos</button><button data-f="deben">Deben turno</button></div>
+        <div class="sum" id="cliSum"></div>
         <div id="cliLista"></div>
       </div>
     </div>
     <div id="cl-bloq" hidden>
       <div class="box">
-        <input id="cbNom" list="dlcb" placeholder="Nombre (ej. Paco)" autocomplete="off" maxlength="60" oninput="cbAutoTel()"><datalist id="dlcb"></datalist>
+        <input id="cbNom" placeholder="Nombre (ej. Paco)" autocomplete="off" maxlength="60">
         <input id="cbTel" type="tel" inputmode="numeric" maxlength="8" placeholder="Teléfono (8 dígitos)">
         <input id="cbNota" placeholder="Nota (opcional)" maxlength="80">
         <button class="btn sm" id="cbOk" onclick="bloquearCliente()">Bloquear cliente</button>
@@ -467,7 +510,7 @@ label.l{display:block;font-style:italic;opacity:.8;font-size:.95em;margin:0 0 4p
     <div class="seg" id="fjSeg"><button data-m="ag" class="on">Agendar fijo</button><button data-m="bo">Borrar citas</button></div>
 
     <div class="box" id="fjAg">
-      <input id="fNom" list="dlf" placeholder="Nombre del cliente" autocomplete="off" oninput="fjAutoTel();fjLimpia()"><datalist id="dlf"></datalist>
+      <input id="fNom" placeholder="Nombre del cliente" autocomplete="off" oninput="fjLimpia()">
       <input id="fTel" type="tel" inputmode="numeric" maxlength="8" placeholder="Teléfono (8 dígitos)" oninput="fjLimpia()">
       <label class="l">Primera cita</label><input id="fIni" type="date" onchange="fjLimpia()">
       <label class="l">Se repite</label><div class="chips" id="fFrec"></div>
@@ -492,6 +535,7 @@ label.l{display:block;font-style:italic;opacity:.8;font-size:.95em;margin:0 0 4p
 </div>
 
 
+<div class="fab-back" id="fabBack"></div>
 <div class="fab-wrap" id="fabWrap">
   <div class="fab-menu" id="fabMenu">
     <button class="fab-item" onclick="cerrarFab();later(()=>editInv())">Stock</button>
@@ -691,10 +735,13 @@ async function copiar(n,btn){
 /* ---------- CLIENTES ---------- */
 $("#cliSeg").onclick=e=>{const b=e.target.closest("button");if(!b)return;S.filtro=b.dataset.f;$$("#cliSeg button").forEach(x=>x.classList.toggle("on",x===b));pintaCli()};
 function pintaCli(){
-  const q=($("#cBus").value||"").toLowerCase().trim();
-  const l=[...S.cli.values()].filter(c=>(S.filtro==="todos"||c.nDeuda>0)&&(!q||(c.nombre||"").toLowerCase().includes(q)||(c.tel||"").includes(q)));
-  l.sort((a,b)=>b.nDeuda-a.nDeuda||b.total-a.total||b.usdTotal-a.usdTotal);
-  $("#cliLista").innerHTML=l.length?l.map(c=>`<div class="row" data-ck="${esc(c.key)}"><div><b>${esc(c.nombre||"Sin nombre")}</b><small>${c.vis} visitas${c.vis?" · prom. "+fmt(c.total/c.vis):""}${c.nDeuda?`<span class="tag debt">Debe ${c.nDeuda} · ${fmt(c.deuda)}</span>`:""}${c.usdTotal>0?`<span class="tag usd">${fmtUsd(c.usdTotal)} USD</span>`:""}</small></div><div class="amt">${fmt(c.total)}</div></div>`).join(""):'<div class="empty">No hay clientes que mostrar</div>';
+  const q=($("#cBus").value||"").toLowerCase().trim(),T=tasa();
+  const eq=c=>c.total+c.usdTotal*T;
+  const todos=[...S.cli.values()].sort((a,b)=>eq(b)-eq(a)||b.vis-a.vis);
+  const pos=new Map(todos.map((c,i)=>[c.key,i+1]));
+  const l=todos.filter(c=>(S.filtro==="todos"||c.nDeuda>0)&&(!q||(c.nombre||"").toLowerCase().includes(q)||(c.tel||"").includes(q)));
+  $("#cliSum").textContent=l.length?"Ranking por total pagado"+(T?" · USD al cambio de hoy":""):"";
+  $("#cliLista").innerHTML=l.length?l.map(c=>`<div class="row" data-ck="${esc(c.key)}"><div><b><span class="pos">${pos.get(c.key)}</span>${esc(c.nombre||"Sin nombre")}</b><small>${c.vis} visitas${c.vis?" · prom. "+fmt(c.total/c.vis):""}${c.nDeuda?`<span class="tag debt">Debe ${c.nDeuda} · ${fmt(c.deuda)}</span>`:""}</small></div><div class="amt">${fmt(c.total)}<small style="display:block;color:#a9d2ff">${c.usdTotal>0?fmtUsd(c.usdTotal)+" USD":""}</small></div></div>`).join(""):'<div class="empty">No hay clientes que mostrar</div>';
 }
 $("#cliLista").onclick=e=>{const r=e.target.closest(".row[data-ck]");if(r){const k=r.dataset.ck;later(()=>ficha(k))}};
 const filaCob=g=>`<div class="row" ${g.cob!=null?`data-k="${esc(g.k)}"`:'style="cursor:default"'}><div><b>${bonita(g.fecha)}</b><small>${esc((g.serv||"").replace(/^USD:\s*/,""))}${g.ns?`<span class="tag ${g.nsc?"":"debt"}">No vino${g.nsc?" · pagado":""}</span>`:""}</small></div><div class="amt"${esUsd(g)?' style="color:#a9d2ff"':""}>${g.cob!=null?(esUsd(g)?fmtUsd(g.con):fmt(g.con)):"—"}<small>${g.prop?`<span class="tag">+${fmt(g.prop)}</span>`:""}${g.desc?`<span class="tag">−${fmt(g.desc)}</span>`:""}</small></div></div>`;
@@ -775,10 +822,9 @@ function abrirIngreso(){
   try{
     F={tipo:"corte",sel:new Set()};
     CB={eUsd:0,eCup:0,oUsd:0,oCup:0,srv:F.sel,espTxt:"",manual:false};
-    const dl=[...S.cli.values()].map(c=>`<option value="${esc(c.nombre)}">`).join("");
     abrir(`<div class="sh"><h3>Depositar</h3><button class="ico" onclick="cerrar()">&#10005;</button></div>
     <div class="seg" id="fSeg"><button class="on" data-t="corte">Corte extra</button><button data-t="extra">Ingreso extra</button></div>
-    <div id="fCorte"><input id="iNom" list="dlc" placeholder="Nombre del cliente" autocomplete="off" oninput="autoTel()"><datalist id="dlc">${dl}</datalist>
+    <div id="fCorte"><input id="iNom" placeholder="Nombre del cliente" autocomplete="off">
     <input id="iTel" type="tel" inputmode="numeric" maxlength="8" placeholder="Teléfono (8 dígitos)">
     <div class="chips" id="iSrv"></div></div>
     <div id="fExtra" hidden><input id="iCon" placeholder="Concepto (ej. venta de producto)" maxlength="60"></div>
@@ -789,12 +835,12 @@ function abrirIngreso(){
     const sumaChips=()=>r2($$("#iSrv .chip.on").reduce((x,c)=>x+num(c.dataset.p),0));
     $("#fSeg").onclick=e=>{const b=e.target.closest("button");if(!b)return;F.tipo=b.dataset.t;$$("#fSeg button").forEach(x=>x.classList.toggle("on",x===b));$("#fCorte").hidden=F.tipo!=="corte";$("#fExtra").hidden=F.tipo!=="extra";$("#cobEsp").hidden=F.tipo!=="corte";CB.eUsd=F.tipo==="corte"?sumaChips():0;cobReset()};
     $("#iSrv").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;const s=b.dataset.s;F.sel.has(s)?F.sel.delete(s):F.sel.add(s);b.classList.toggle("on");CB.eUsd=sumaChips();cobReset()};
+    bindCliente("iNom","iTel");
     pintaChips();
     precios().then(pintaChips).catch(()=>{});
     cobReset();
   }catch(e){toast("Error: "+e.message)}
 }
-function autoTel(){const n=$("#iNom").value.trim().toLowerCase();const c=[...S.cli.values()].find(c=>(c.nombre||"").toLowerCase()===n);if(c&&c.tel&&!$("#iTel").value)$("#iTel").value=c.tel}
 function calc(){
   const e=num($("#iEsp").value),c=num($("#iCob").value);
   const p=(e&&c>e)?c-e:0;
@@ -886,12 +932,17 @@ function irTab(v){
   const bs=$$(".tabs button"),b=bs.find(x=>x.dataset.v===v)||bs[0];
   $(".tabs").style.setProperty("--i",bs.indexOf(b));
   bs.forEach(x=>x.classList.toggle("on",x===b));
-  $$(".view").forEach(w=>w.classList.toggle("on",w.id==="v-"+b.dataset.v));
+  const nuevo=$("#v-"+b.dataset.v),viejo=$(".view.on");
+  clearTimeout(irTab.t);
+  if(viejo&&viejo!==nuevo){
+    viejo.classList.add("sale");
+    irTab.t=setTimeout(()=>{$$(".view").forEach(w=>w.classList.remove("on","sale"));nuevo.classList.add("on")},150);
+  }else nuevo.classList.add("on");
   try{sessionStorage.setItem("tab",b.dataset.v)}catch(e){}
 }
 $(".tabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;irTab(b.dataset.v);window.scrollTo(0,0)};
 function abrir(h){clearTimeout(abrir.t);$("#ov").classList.remove("out");$("#sheet").innerHTML=h;$("#ov").classList.add("on")}
-function cerrar(){const o=$("#ov");if(!o.classList.contains("on"))return;o.classList.add("out");clearTimeout(abrir.t);abrir.t=setTimeout(()=>o.classList.remove("on","out"),230)}
+function cerrar(){const o=$("#ov");if(!o.classList.contains("on"))return;o.classList.add("out");clearTimeout(abrir.t);abrir.t=setTimeout(()=>o.classList.remove("on","out"),280)}
 
 /* ---------- INVENTARIO ---------- */
 S.inv=[];S.q=Promise.resolve();
@@ -1079,9 +1130,8 @@ function editCobro(k){
   if(esUsd(g))return editUsd(g);
   const concepto=g.extra&&/^Extra: /.test(g.serv||"");
   S.esel=new Set(concepto?[]:String(g.serv||"").split(",").map(s=>s.trim()).filter(Boolean));
-  const dl=[...S.cli.values()].map(c=>`<option value="${esc(c.nombre)}">`).join("");
   abrir(`<div class="sh"><h3>${g.extra?"Editar ingreso extra":"Editar cobro"}</h3><button class="ico" onclick="cerrar()">&#10005;</button></div>
-  <label class="l">Nombre del cliente</label><input id="eNom" list="dlcE" autocomplete="off" maxlength="60" value="${esc(g.nombre==="Ingreso extra"?"":g.nombre||"")}"><datalist id="dlcE">${dl}</datalist>
+  <label class="l">Nombre del cliente</label><input id="eNom" autocomplete="off" maxlength="60" value="${esc(g.nombre==="Ingreso extra"?"":g.nombre||"")}">
   <label class="l">Teléfono</label><input id="eTel" type="tel" inputmode="numeric" maxlength="8" placeholder="8 dígitos (opcional)" value="${esc(g.tel||"")}">
   ${concepto?`<label class="l">Concepto</label><input id="eCon" maxlength="60" value="${esc(g.serv.slice(7))}">`:`<label class="l">Servicios</label><div class="chips" id="eSrv"></div>`}
   ${g.extra?`<label class="l">Fecha</label><input id="eFec" type="date" value="${g.fecha}" max="${hoy()}">`:`<div class="sum">Reserva del ${bonita(g.fecha)}</div>`}
@@ -1090,6 +1140,7 @@ function editCobro(k){
   <div class="dif" id="iDif"></div>
   <button class="btn" style="margin-bottom:0" id="eOk" onclick="guardarEdit()">Guardar cambios</button>
   <button class="btn danger sm" style="margin-top:14px" onclick="quitarCobro()">${g.extra?"Eliminar este ingreso":"Quitar el cobro (la reserva se queda)"}</button>`);
+  bindCliente("eNom","eTel");
   if(!concepto){pintaChipsEdit();precios().then(pintaChipsEdit).catch(()=>{})}
   difer();
 }
@@ -1127,6 +1178,7 @@ function editUsd(g){
   <label class="l">Monto en USD</label><input id="iCob" type="number" inputmode="decimal" value="${nn(g.con)}">
   <button class="btn" style="margin-bottom:0" id="eOk" onclick="guardarEditUsd()">Guardar cambios</button>
   <button class="btn danger sm" style="margin-top:14px" onclick="quitarCobro()">Eliminar este cobro</button>`);
+  bindCliente("eNom","eTel");
 }
 async function guardarEditUsd(){
   const g=S.usd.find(x=>x.k===S.ek);if(!g)return;
@@ -1177,14 +1229,13 @@ function fechasFijas(ini,fin,fr){
   return r;
 }
 function fjLimpia(){FJ.pre=null;const p=$("#fPrev");if(p)p.innerHTML=""}
-function fjAutoTel(){const n=$("#fNom").value.trim().toLowerCase();const c=[...S.cli.values()].find(c=>(c.nombre||"").toLowerCase()===n);if(c&&c.tel&&!$("#fTel").value)$("#fTel").value=c.tel}
 function fjTotal(){const t=r2($$("#fSrv .chip.on").reduce((x,c)=>x+num(c.dataset.p),0));$("#fTot").textContent=t?"Total por cita: "+totTxt(t):"";return t}
 function pintaServFj(){
   $("#fSrv").innerHTML=S.precios.filter(p=>+p.precio_usd>0).map(p=>`<button type="button" class="chip${FJ.serv.has(p.servicio)?" on":""}" data-s="${esc(p.servicio)}" data-p="${p.precio_usd}">${esc(p.servicio)} ${fmtUsd(p.precio_usd)} USD</button>`).join("");
 }
 function initFijos(){
   $("#fIni").min=hoy();$("#fIni").value=hoy();$("#fFin").min=hoy();
-  $("#dlf").innerHTML=[...S.cli.values()].map(c=>`<option value="${esc(c.nombre)}">`).join("");
+  
   $("#fHoras").innerHTML=SLOTS.map(s=>`<button type="button" class="chip" data-s="${s}">${s}</button>`).join("");
   $("#fFrec").innerHTML=Object.entries(FR).map(([k,v])=>`<button type="button" class="chip${k===FJ.frec?" on":""}" data-f="${k}">${v}</button>`).join("");
   $("#fFrec").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;FJ.frec=b.dataset.f;$$("#fFrec .chip").forEach(x=>x.classList.toggle("on",x===b));fjLimpia()};
@@ -1300,15 +1351,51 @@ init();
 </script>
   <script>
 /* ===== Bloqueo de clientes ===== */
+function bindCliente(nomId,telId){
+  const n=$("#"+nomId);if(!n||n._b)return;n._b=true;
+  const box=document.createElement("div");box.className="sug";box.hidden=true;
+  n.insertAdjacentElement("afterend",box);
+  n.addEventListener("input",()=>{
+    const q=n.value.trim().toLowerCase();
+    const l=q.length<2?[]:[...S.cli.values()].filter(c=>c.tel&&(c.nombre||"").toLowerCase().includes(q)).slice(0,6);
+    box.innerHTML=l.map(c=>`<button type="button" class="sug-i" data-t="${esc(c.tel)}" data-n="${esc(c.nombre)}"><b>${esc(c.nombre)}</b><small>${esc(c.tel)} · ${c.vis} visita${c.vis!==1?"s":""}</small></button>`).join("");
+    box.hidden=!l.length;
+  });
+  box.addEventListener("click",e=>{
+    const b=e.target.closest(".sug-i");if(!b)return;
+    n.value=b.dataset.n;box.hidden=true;
+    const t=$("#"+telId);if(t){t.value=b.dataset.t;t.dispatchEvent(new Event("input",{bubbles:true}))}
+  });
+}
+bindCliente("fNom","fTel");bindCliente("cbNom","cbTel");
+// Deslizar la ventana hacia abajo para cerrarla (desde la parte de arriba)
+(function(){
+  const sh=$("#sheet"),ov=$("#ov");let y0=null,dy=0,t0=0;
+  const limpiar=()=>{sh.style.transform="";sh.style.transition="";sh.style.animation="";ov.style.background=""};
+  sh.addEventListener("touchstart",e=>{
+    const t=e.touches[0];
+    if(sh.scrollTop>0||t.clientY-sh.getBoundingClientRect().top>70){y0=null;return}
+    y0=t.clientY;dy=0;t0=Date.now();sh.style.transition="none";sh.style.animation="none";
+  },{passive:true});
+  sh.addEventListener("touchmove",e=>{
+    if(y0===null)return;
+    dy=Math.max(0,e.touches[0].clientY-y0);
+    sh.style.transform="translateY("+dy+"px)";
+    ov.style.background="rgba(6,16,10,"+(0.9-Math.min(dy/400,0.6))+")";
+    e.preventDefault();
+  },{passive:false});
+  const fin=()=>{
+    if(y0===null)return;
+    const v=dy/Math.max(Date.now()-t0,1);y0=null;
+    sh.style.transition="transform .24s cubic-bezier(.3,.8,.3,1)";
+    if(dy>110||(v>0.6&&dy>40)){sh.style.transform="translateY(100%)";cerrar();setTimeout(limpiar,320)}
+    else{sh.style.transform="";ov.style.background="";setTimeout(limpiar,260)}
+  };
+  sh.addEventListener("touchend",fin);sh.addEventListener("touchcancel",fin);
+})();
 $("#cbLista").onclick=e=>{const r=e.target.closest(".row[data-bc]");if(r){const t=r.dataset.bc;later(()=>abrirCB(t))}};
 const normTel=s=>String(s||"").replace(/\D/g,"").slice(-8);
-function cbAutoTel(){
-  const n=$("#cbNom").value.trim().toLowerCase();
-  const c=[...S.cli.values()].find(c=>(c.nombre||"").toLowerCase()===n);
-  if(c&&c.tel&&!$("#cbTel").value)$("#cbTel").value=c.tel;
-}
 async function cargarCB(){
-  $("#dlcb").innerHTML=[...S.cli.values()].map(c=>`<option value="${esc(c.nombre)}">`).join("");
   const {data,error}=await sb.from("clientes_bloqueados").select("telefono,nombre,nota,created_at").order("created_at",{ascending:false});
   if(error)return toast("No se pudo cargar. ¿Ejecutaste el SQL?");
   S.cb=data||[];pintaCB();
@@ -1405,13 +1492,16 @@ const formMonedas=(usd,cup)=>`<label class="l">Precio cobrado</label>
 
 /* ---------- FAB ---------- */
 function toggleFab(){
-  const btn=$("#fabBtn"),menu=$("#fabMenu");
-  const open=btn.classList.toggle("open");
-  menu.classList.toggle("show",open);
+  if($("#fabBtn").classList.contains("open"))return cerrarFab();
+  clearTimeout(cerrarFab.t);
+  const m=$("#fabMenu");m.classList.remove("closing");m.classList.add("show");
+  $("#fabBtn").classList.add("open");$("#fabBack").classList.add("on");
 }
 function cerrarFab(){
-  $("#fabBtn").classList.remove("open");
-  $("#fabMenu").classList.remove("show");
+  const b=$("#fabBtn");if(!b.classList.contains("open"))return;
+  b.classList.remove("open");$("#fabBack").classList.remove("on");
+  const m=$("#fabMenu");m.classList.add("closing");
+  clearTimeout(cerrarFab.t);cerrarFab.t=setTimeout(()=>m.classList.remove("show","closing"),340);
 }
 document.addEventListener("click",e=>{
   if(!e.target.closest("#fabWrap"))cerrarFab();
@@ -1437,6 +1527,7 @@ S.calPer="dia";
 $("#calPer")&&($("#calPer").onclick=e=>{
   const b=e.target.closest("button");if(!b)return;
   S.calPer=b.dataset.p;
+  if(S.calPer==="dia")S.calDia=hoy();
   $$("#calPer button").forEach(x=>x.classList.toggle("on",x===b));
   pintaCal();
 });
@@ -1582,38 +1673,35 @@ function calMesHTML(ref){
     const other=cur.getMonth()!==m;
     let dot="";
     if(!other&&cur.getDay()!==0){
-      const occ=new Set(citasDeFecha(f).map(c=>c.turno));
-      const lib=slotsDelDia().filter(x=>!occ.has(x)).length;
-      dot=`<span class="dot ${lib>=5?"g":lib>=1?"y":"r"}"></span>`;
+      const rs=citasDeFecha(f),sl=slotsDelDia(),occ=new Set(rs.map(c=>c.turno));
+      const lib=sl.filter(x=>!occ.has(x)).length;
+      const bloq=sl.every(x=>rs.some(c=>c.turno===x&&!c.nombre));
+      dot=`<span class="dot ${bloq?"k":lib>=5?"g":lib>=1?"y":"r"}"></span>`;
     }
     h+=`<div class="cal-cell ${other?"other":""} ${f===hoy()?"today":""}" onclick="S.calPer='dia';S.calDia='${f}';$$('#calPer button').forEach(x=>x.classList.toggle('on',x.dataset.p==='dia'));pintaCal()">
       <b>${cur.getDate()}</b>${dot}
     </div>`;
   }
-  return h+'</div><div class="ley"><span><i class="dot g"></i>5 o más libres</span><span><i class="dot y"></i>1 a 4 libres</span><span><i class="dot r"></i>Lleno</span></div>';
+  return h+'</div>';
 }
 
 function abrirCitaCal(id){
   const c=(S.rows||[]).find(r=>(r.reserva_id||r.id)==id || r.id==id);
   if(!c)return toast("No se encontró la cita");
-  const cob=c.precio_cobrado!=null;
-  const ns=!!c.no_show;
+  const cob=c.precio_cobrado!=null,ns=!!c.no_show,rid=c.reserva_id||c.id;
   abrir(`<div class="sh"><h3>${esc(c.nombre)}</h3><button class="ico" onclick="cerrar()">✕</button></div>
-    <div class="stats" style="grid-template-columns:1fr 1fr">
-      <div><small>Fecha</small><b style="font-size:1em">${fmtLargo(String(c.fecha).slice(0,10))}</b></div>
-      <div><small>Hora</small><b style="font-size:1em">${esc(c.turno||"—")}</b></div>
-    </div>
-    <p style="margin:8px 0;color:var(--suave)">${esc(c.servicios||"")}</p>
-    <p style="margin:0 0 14px"><b>${esperadoTxt(c)}</b> esperado
+    <div class="frow"><span>Fecha</span><b>${fmtLargo(String(c.fecha).slice(0,10))}</b></div>
+    <div class="frow"><span>Hora</span><b>${esc(c.turno||"—")}</b></div>
+    <p style="margin:12px 0 4px;color:var(--suave)">${esc(c.servicios||"")}</p>
+    <p style="margin:0 0 16px"><b>${esperadoTxt(c)}</b> esperado
       ${cob?` · <b style="color:var(--oro)">${c.moneda==="USD"?fmtUsd(c.precio_cobrado)+" USD":fmt(c.precio_cobrado)}</b> cobrado`:""}
       ${ns?' · <span style="color:var(--bad)">No-show</span>':""}
     </p>
-    <div class="grid2">
-      ${!cob&&!ns?`<button class="btn sm" onclick="cerrar();cobrarCita('${c.reserva_id||c.id}')">Cobrar</button>
-      <button class="btn sm ghost" onclick="marcarNS('${c.reserva_id||c.id}')">No-show</button>`:""}
-      ${cob||ns?`<button class="btn sm ghost" style="grid-column:1/-1" onclick="cerrar()">Cerrar</button>`:""}
-    </div>
-    <button class="btn danger" style="margin-top:10px" onclick="eliminarCita('${c.reserva_id||c.id}')">Eliminar cita</button>`);
+    ${!cob&&!ns?`<button class="btn" style="margin-bottom:12px" onclick="cerrar();cobrarCita('${rid}')">Cobrar</button>`:""}
+    <div class="grid2" style="margin:0">
+      ${!cob&&!ns?`<button class="btn xs ghost" onclick="marcarNS('${rid}')">No-show</button>`:""}
+      <button class="btn xs danger" ${cob||ns?'style="grid-column:1/-1"':""} onclick="eliminarCita('${rid}')">Eliminar cita</button>
+    </div>`);
 }
 
 function esperadoTxt(c){
@@ -1753,10 +1841,8 @@ function abrirNuevaCita(fecha,turno){
   fecha=fecha||S.calDia||hoy();
   turno=turno||"";
   NC={sel:new Set(),fijo:false,frec:"s"};
-  const dl=[...S.cli.values()].map(c=>`<option value="${esc(c.nombre)}">`).join("");
   abrir(`<div class="sh"><h3>Nueva cita</h3><button class="ico" onclick="cerrar()">✕</button></div>
-    <input id="nNom" list="dlc2" placeholder="Nombre del cliente" autocomplete="off" oninput="nAutoTel()">
-    <datalist id="dlc2">${dl}</datalist>
+    <input id="nNom" placeholder="Nombre del cliente" autocomplete="off">
     <input id="nTel" type="tel" inputmode="numeric" maxlength="8" placeholder="Teléfono (8 dígitos)">
     <label class="l">Servicios</label>
     <div class="chips" id="nSrv"></div>
@@ -1784,6 +1870,7 @@ function abrirNuevaCita(fecha,turno){
     <button class="btn" style="margin-top:12px" id="nOk" onclick="guardarNuevaCita()">Agendar</button>`);
 
   // servicios
+  bindCliente("nNom","nTel");
   const pintaNSrv=()=>{
     const el=$("#nSrv");if(!el)return;
     el.innerHTML=(S.precios||[]).filter(p=>+p.precio_usd>0).map(p=>`<button type="button" class="chip" data-s="${esc(p.servicio)}" data-p="${p.precio_usd}">${esc(p.servicio)} ${fmtUsd(p.precio_usd)} USD</button>`).join("")||'<span style="opacity:.6">Sin servicios cargados</span>';
@@ -1818,11 +1905,6 @@ function abrirNuevaCita(fecha,turno){
   // preselect turno if provided after hours load
   NC.preTur=turno;
   nCargaHoras();
-}
-function nAutoTel(){
-  const n=$("#nNom").value.trim().toLowerCase();
-  const c=[...S.cli.values()].find(c=>(c.nombre||"").toLowerCase()===n);
-  if(c&&c.tel&&!$("#nTel").value)$("#nTel").value=c.tel;
 }
 function nCargaHoras(){
   const el=$("#nHoras");if(!el)return;
