@@ -516,7 +516,7 @@ label.l{display:block;font-style:italic;opacity:.8;font-size:.95em;margin:0 0 4p
       <label class="l">Se repite</label><div class="chips" id="fFrec"></div>
       <label class="l">Hasta</label><input id="fFin" type="date" onchange="fjLimpia()">
       <div class="chips" id="fRap"><button type="button" class="chip" data-r="m0">Fin de mes</button><button type="button" class="chip" data-r="m1">1 mes</button><button type="button" class="chip" data-r="m3">3 meses</button></div>
-      <label class="l">Hora (2 servicios = 2 horas seguidas)</label><div class="chips" id="fHoras"></div>
+      <label class="l">Horas (cada servicio = 30 min; elige las horas seguidas)</label><div class="chips" id="fHoras"></div>
       <label class="l">Servicios</label><div class="chips" id="fSrv"></div>
       <div class="sum" id="fTot"></div>
       <label class="rem"><input type="checkbox" id="fPen"><span>Dejar pendiente para el calendario<small>Sin marcar, no pasan por el atajo "Reservas"</small></span></label>
@@ -1884,7 +1884,8 @@ function abrirNuevaCita(fecha,turno){
     NC.sel.has(s)?NC.sel.delete(s):NC.sel.add(s);
     b.classList.toggle("on");
     const t=[...$$("#nSrv .chip.on")].reduce((x,c)=>x+num(c.dataset.p),0);
-    $("#nTot").textContent=t?"Total: "+totTxt(t):"";
+    $("#nTot").textContent=t?"Total: "+totTxt(t)+" · "+durTxt(NC.sel.size):"";
+    nCargaHoras();
   };
 
   // fijo toggle
@@ -1906,13 +1907,19 @@ function abrirNuevaCita(fecha,turno){
   NC.preTur=turno;
   nCargaHoras();
 }
+const durTxt=n=>{const m=n*30,h=Math.floor(m/60),r=m%60;return (h?(h===1?"1 hora":h+" horas"):"")+(h&&r?" y ":"")+(r?r+" min":"")};
+function bloquesDesde(s,n){
+  const g=slotsDelDia().filter(x=>x.includes("AM")===s.includes("AM")),i=g.indexOf(s),r=g.slice(i,i+n);
+  return i>=0&&r.length===n?r:null;
+}
 function nCargaHoras(){
   const el=$("#nHoras");if(!el)return;
   const f=$("#nFec").value;
   if(!f){el.innerHTML='<span style="opacity:.6">Elige fecha</span>';return}
-  const ocup=new Set(citasDeFecha(f).map(c=>c.turno));
-  const libres=slotsDelDia().filter(s=>!ocup.has(s));
-  if(!libres.length){el.innerHTML='<span style="opacity:.6;color:var(--bad)">No hay horarios libres este día</span>';return}
+  const cur=$$("#nHoras .chip.on")[0];if(cur)NC.preTur=cur.dataset.s;
+  const n=Math.max(1,NC.sel.size),ocup=new Set(citasDeFecha(f).map(c=>c.turno));
+  const libres=slotsDelDia().filter(s=>{const b=bloquesDesde(s,n);return b&&b.every(x=>!ocup.has(x))});
+  if(!libres.length){el.innerHTML=`<span style="opacity:.6;color:var(--bad)">No hay horarios libres de ${durTxt(n)} este día</span>`;return}
   el.innerHTML=libres.map(s=>`<button type="button" class="chip${s===(NC.preTur||"")?" on":""}" data-s="${s}">${s}</button>`).join("");
   el.onclick=e=>{const b=e.target.closest(".chip");if(!b)return;$$("#nHoras .chip").forEach(x=>x.classList.remove("on"));b.classList.add("on")};
 }
@@ -1927,6 +1934,8 @@ async function guardarNuevaCita(){
   if(!fecha||!turno)return toast("Elige fecha y hora disponible");
   if(!NC.sel.size)return toast("Elige al menos un servicio");
 
+  const bloques=bloquesDesde(turno,NC.sel.size);
+  if(!bloques)return toast("Ese horario no tiene tiempo suficiente");
   const b=$("#nOk");b.disabled=true;b.textContent="Agendando...";
 
   // Cita fija (se repite)
@@ -1938,12 +1947,12 @@ async function guardarNuevaCita(){
     if(!fechas.length){b.disabled=false;b.textContent="Agendar";return toast("No hay fechas en ese rango")}
     try{
       const {data,error}=await sb.rpc("agendar_fijo",{
-        p_nombre:nombre,p_telefono:tel,p_fechas:fechas,p_horas:[turno],
+        p_nombre:nombre,p_telefono:tel,p_fechas:fechas,p_horas:bloques,
         p_servicios:serv,p_total:0,p_pendiente:true
       });
       b.disabled=false;b.textContent="Agendar";
       if(error)return toast((error.message||"").includes("LIMITE_SEMANAL")?"Ese teléfono ya tiene 3 citas en una semana":"No se pudo agendar: "+(error.message||""));
-      await totalUsdFijo(nombre,tel,fechas,[turno],pre);
+      await totalUsdFijo(nombre,tel,fechas,bloques,pre);
       const om=(data&&data.omitidas)||[];
       toast(om.length?`Agendado (${om.length} omitidas por ocupación)`:"Citas fijas agendadas");
       cerrar();recargar();
@@ -1952,9 +1961,10 @@ async function guardarNuevaCita(){
   }
 
   // Cita normal (una sola)
-  const row={fecha,turno,estado:"ocupado",nombre,telefono:tel,reserva_id:crypto.randomUUID(),
-    notificado:true,servicios:serv,total:0,total_usd:pre,precio_cobrado:null,propina:0,descuento:0,no_show:false,cancelado:false};
-  const {error}=await sb.from("turnos").insert([row]);
+  const rid=crypto.randomUUID();
+  const rows=bloques.map(t=>({fecha,turno:t,estado:"ocupado",nombre,telefono:tel,reserva_id:rid,
+    notificado:true,servicios:serv,total:0,total_usd:pre,precio_cobrado:null,propina:0,descuento:0,no_show:false,cancelado:false}));
+  const {error}=await sb.from("turnos").insert(rows);
   b.disabled=false;b.textContent="Agendar";
   if(error)return toast("Error: "+error.message);
   toast("Cita agendada");cerrar();recargar();
