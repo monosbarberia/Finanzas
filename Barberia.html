@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0f2a1a">
-<title>Mono's · Caja</title>
+<title>PRUEBA · Caja</title>
 <link rel="icon" type="image/jpeg" href="favicon.jpg">
 <link rel="apple-touch-icon" href="favicon.jpg">
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600;700&display=swap" rel="stylesheet">
@@ -171,7 +171,7 @@ label.l{display:block;font-style:italic;opacity:.8;font-size:.95em;margin:0 0 4p
 }
 .tabs{--i:0}
 .tabs::before{content:"";position:absolute;left:8px;top:8px;bottom:calc(8px + env(safe-area-inset-bottom));
-  width:calc((100% - 16px)/4);border-radius:10px;
+  width:calc((100% - 16px)/5);border-radius:10px;
   background:linear-gradient(180deg,rgba(203,178,106,.22),rgba(203,178,106,.08));
   border:1px solid rgba(203,178,106,.3);
   transform:translateX(calc(var(--i)*100%));transition:transform .55s cubic-bezier(.2,.9,.25,1.12)}
@@ -392,6 +392,17 @@ label.l{display:block;font-style:italic;opacity:.8;font-size:.95em;margin:0 0 4p
 .fab-menu.show .fab-item{pointer-events:auto}
 .fab-menu.closing .fab-item{pointer-events:none}
 
+/* ===== Tienda ===== */
+textarea{width:100%;background:rgba(0,0,0,.35);color:var(--oro);border:1px solid rgba(214,190,112,.30);border-radius:10px;padding:15px;font-family:inherit;font-size:1.05em;outline:none;margin-bottom:12px;resize:vertical;box-shadow:inset 0 2px 5px rgba(0,0,0,.4)}
+textarea:focus{border-color:#2ecc71}
+.tn-row{justify-content:flex-start;gap:12px}
+.tn-row .amt{margin-left:auto}
+.tn-info{flex:1;min-width:0}
+.tn-info b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tn-img{width:54px;height:54px;border-radius:10px;object-fit:cover;flex-shrink:0;background:rgba(0,0,0,.3);border:1px solid var(--line)}
+.tn-no{display:flex;align-items:center;justify-content:center;font-size:.62em;color:var(--suave);text-align:center;line-height:1.1}
+.tn-foto{height:190px;border-radius:12px;overflow:hidden;background:rgba(0,0,0,.3);border:1px dashed var(--line);display:flex;align-items:center;justify-content:center;margin-bottom:10px;color:var(--suave)}
+.tn-foto img{width:100%;height:100%;object-fit:cover}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -489,6 +500,21 @@ label.l{display:block;font-style:italic;opacity:.8;font-size:.95em;margin:0 0 4p
     <div class="box"><div id="invLista"></div></div>
   </section>
 
+  <section class="view" id="v-tienda">
+    <div class="subtabs" id="tnTabs">
+      <button class="on" data-a="prod">Productos</button>
+      <button data-a="cat">Categorías</button>
+    </div>
+    <div id="tn-prod">
+      <button class="btn" onclick="later(()=>editProd())">+ Nuevo producto</button>
+      <div class="box"><div id="tnLista"></div></div>
+    </div>
+    <div id="tn-cat" hidden>
+      <button class="btn" onclick="later(()=>editCat())">+ Nueva categoría</button>
+      <div class="box"><div id="tnCats"></div></div>
+    </div>
+  </section>
+
   <section class="view" id="v-clientes">
     <div class="subtabs" id="cliTabs">
       <button class="on" data-a="lista">Clientes</button>
@@ -560,6 +586,7 @@ label.l{display:block;font-style:italic;opacity:.8;font-size:.95em;margin:0 0 4p
   <button data-v="caja">Caja</button>
   <button data-v="inv">Inventario<i class="bdg" id="invBdg" hidden></i></button>
   <button data-v="clientes">Clientes</button>
+  <button data-v="tienda">Tienda</button>
 </nav>
 </div>
 
@@ -939,6 +966,7 @@ function irTab(v){
   const bs=$$(".tabs button"),b=bs.find(x=>x.dataset.v===v)||bs[0];
   $(".tabs").style.setProperty("--i",bs.indexOf(b));
   bs.forEach(x=>x.classList.toggle("on",x===b));
+  if(b.dataset.v==="tienda"&&typeof cargarTienda==="function")cargarTienda();
   const nuevo=$("#v-"+b.dataset.v),viejo=$(".view.on");
   clearTimeout(irTab.t);
   if(viejo&&viejo!==nuevo){
@@ -1375,6 +1403,9 @@ function bindCliente(nomId,telId){
   });
 }
 bindCliente("fNom","fTel");bindCliente("cbNom","cbTel");
+subtabs("tnTabs",{prod:"tn-prod",cat:"tn-cat"},a=>{if(a==="prod")pintaProd();else pintaCat()});
+$("#tnLista").onclick=e=>{const r=e.target.closest(".row[data-p]");if(r){const id=+r.dataset.p;later(()=>editProd(id))}};
+$("#tnCats").onclick=e=>{const r=e.target.closest(".row[data-c]");if(r){const id=+r.dataset.c;later(()=>editCat(id))}};
 // Deslizar la ventana hacia abajo para cerrarla (desde la parte de arriba)
 (function(){
   const sh=$("#sheet"),ov=$("#ov");let y0=null,dy=0,t0=0;
@@ -1496,6 +1527,142 @@ const formMonedas=(usd,cup)=>`<label class="l">Precio cobrado</label>
       <div><label class="l">CUP</label><input id="cobCup" type="number" inputmode="decimal" placeholder="0" value="${cup||""}" oninput="CB.manual=true;diffCob()"></div>
     </div>
     <div class="dif" id="cobDif"></div>`;
+
+/* ---------- TIENDA ---------- */
+S.cats=[];S.prods=[];
+const imgUrl=p=>p?SB_URL+"/storage/v1/object/public/productos/"+encodeURIComponent(p):"";
+async function cargarTienda(){
+  try{
+    const [c,p]=await Promise.all([
+      sb.from("categorias").select("id,nombre,orden,activa").order("orden").order("nombre"),
+      sb.from("productos").select("id,categoria_id,nombre,descripcion,precio_usd,stock,imagen,orden,activo").order("nombre")]);
+    if(c.error||p.error)throw (c.error||p.error);
+    S.cats=c.data||[];S.prods=p.data||[];
+  }catch(e){return toast("No se pudo cargar la tienda")}
+  pintaProd();pintaCat();
+}
+function pintaProd(){
+  const el=$("#tnLista");if(!el)return;
+  if(!S.prods.length){el.innerHTML='<div class="empty">Aún no hay productos. Añade el primero</div>';return}
+  const T=tasa(),grupos=[...S.cats.map(c=>({id:c.id,nombre:c.nombre})),{id:null,nombre:"Sin categoría"}];
+  el.innerHTML=grupos.map(g=>{
+    const l=S.prods.filter(p=>(p.categoria_id||null)===g.id);
+    if(!l.length)return "";
+    return `<div class="sec-title">${esc(g.nombre)}</div>`+l.map(p=>`<div class="row tn-row" data-p="${p.id}">${p.imagen?`<img class="tn-img" loading="lazy" alt="" src="${imgUrl(p.imagen)}">`:'<div class="tn-img tn-no">Sin foto</div>'}<div class="tn-info"><b>${esc(p.nombre)}</b><small>Stock ${p.stock}${p.stock===0?'<span class="tag debt">Agotado</span>':""}${p.activo?"":'<span class="tag">Oculto</span>'}</small></div><div class="amt">${fmtUsd(p.precio_usd)} USD${T?`<small>= ${fmt(p.precio_usd*T)} CUP</small>`:""}</div></div>`).join("");
+  }).join("");
+}
+function pintaCat(){
+  const el=$("#tnCats");if(!el)return;
+  el.innerHTML=S.cats.length?S.cats.map(c=>{const n=S.prods.filter(p=>p.categoria_id===c.id).length;
+    return `<div class="row" data-c="${c.id}"><div><b>${esc(c.nombre)}</b><small>${n} producto${n!==1?"s":""}${c.activa?"":'<span class="tag">Oculta</span>'}</small></div><div class="amt" style="font-weight:400">${c.orden}</div></div>`}).join(""):'<div class="empty">Aún no hay categorías. Añade la primera</div>';
+}
+/* Foto: se reduce a 900 px y JPG antes de subirla */
+function comprimirImg(file,max=900,q=0.82){
+  return new Promise((ok,fail)=>{
+    const img=new Image(),url=URL.createObjectURL(file);
+    img.onload=()=>{
+      const k=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement("canvas");
+      c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+      c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
+      c.toBlob(b=>b?ok(b):fail(new Error("No se pudo procesar la foto")),"image/jpeg",q);
+    };
+    img.onerror=()=>{URL.revokeObjectURL(url);fail(new Error("Foto no válida"))};
+    img.src=url;
+  });
+}
+let PF={id:null,actual:null,blob:null,prev:null,quitar:false};
+function pfFoto(){
+  const el=$("#pfFoto");if(!el)return;
+  const src=PF.prev||(PF.quitar?"":imgUrl(PF.actual));
+  el.innerHTML=src?`<img alt="" src="${src}">`:"Sin foto";
+  const q=$("#pfQuitar");if(q)q.hidden=!src;
+}
+async function pfElegir(inp){
+  const f=inp.files&&inp.files[0];if(!f)return;
+  try{PF.blob=await comprimirImg(f);PF.prev=URL.createObjectURL(PF.blob);PF.quitar=false;pfFoto()}
+  catch(e){toast(e.message||"No se pudo leer la foto")}
+  inp.value="";
+}
+function pfQuitar(){PF.blob=null;PF.prev=null;PF.quitar=true;pfFoto()}
+function editProd(id){
+  const p=id?S.prods.find(x=>x.id===id):null;
+  PF={id:p?p.id:null,actual:p?p.imagen:null,blob:null,prev:null,quitar:false};
+  const opts='<option value="">Sin categoría</option>'+S.cats.map(c=>`<option value="${c.id}"${p&&p.categoria_id===c.id?" selected":""}>${esc(c.nombre)}</option>`).join("");
+  abrir(`<div class="sh"><h3>${p?"Editar producto":"Nuevo producto"}</h3><button class="ico" onclick="cerrar()">&#10005;</button></div>
+  <div class="tn-foto" id="pfFoto"></div>
+  <div class="grid2" style="margin:0 0 14px">
+    <label class="btn xs ghost" style="display:block;text-align:center">Elegir foto<input type="file" accept="image/*" style="display:none" onchange="pfElegir(this)"></label>
+    <button type="button" class="btn xs ghost" id="pfQuitar" onclick="pfQuitar()">Quitar foto</button>
+  </div>
+  <label class="l">Nombre</label><input id="pfNom" maxlength="80" placeholder="Nombre del producto" value="${p?esc(p.nombre):""}">
+  <label class="l">Descripción</label><textarea id="pfDes" maxlength="400" rows="3" placeholder="Opcional">${p?esc(p.descripcion||""):""}</textarea>
+  <label class="l">Categoría</label><select id="pfCat">${opts}</select>
+  <label class="l">Precio en USD</label><input id="pfPre" type="number" inputmode="decimal" step="0.01" placeholder="0.00" value="${p?nn(p.precio_usd):""}">
+  <label class="l">Stock disponible</label><input id="pfSt" type="number" inputmode="numeric" placeholder="0" value="${p?p.stock:""}">
+  <label class="rem"><input type="checkbox" id="pfAct" ${!p||p.activo?"checked":""}><span>Visible en la tienda</span></label>
+  <button class="btn" id="pfOk" style="margin-bottom:0" onclick="guardarProd()">Guardar</button>
+  ${p?`<button class="btn ghost sm" style="margin-top:14px" onclick="borrarProd(${p.id})">Eliminar producto</button>`:""}`);
+  pfFoto();
+}
+async function guardarProd(){
+  const nombre=$("#pfNom").value.trim(),preTxt=$("#pfPre").value,pre=num(preTxt),st=parseInt($("#pfSt").value||"0",10);
+  if(!nombre)return toast("Escribe el nombre");
+  if(preTxt===""||!(pre>=0))return toast("Escribe el precio en USD");
+  if(!(st>=0))return toast("El stock no puede ser negativo");
+  const b=$("#pfOk");b.disabled=true;b.textContent="Guardando...";
+  const fin=()=>{b.disabled=false;b.textContent="Guardar"};
+  let path=PF.quitar?null:PF.actual,subida=null;
+  if(PF.blob){
+    subida="p-"+Date.now()+"-"+Math.random().toString(36).slice(2,8)+".jpg";
+    const up=await sb.storage.from("productos").upload(subida,PF.blob,{contentType:"image/jpeg",cacheControl:"31536000",upsert:false});
+    if(up.error){fin();return toast("No se pudo subir la foto")}
+    path=subida;
+  }
+  const row={nombre,descripcion:$("#pfDes").value.trim()||null,categoria_id:$("#pfCat").value?+$("#pfCat").value:null,precio_usd:pre,stock:st,activo:$("#pfAct").checked,imagen:path};
+  const r=PF.id?await sb.from("productos").update(row).eq("id",PF.id).select("id"):await sb.from("productos").insert(row).select("id");
+  if(r.error||!(r.data||[]).length){
+    if(subida){try{await sb.storage.from("productos").remove([subida])}catch(e){}}
+    fin();return toast("No se pudo guardar el producto");
+  }
+  if(PF.actual&&PF.actual!==path){try{await sb.storage.from("productos").remove([PF.actual])}catch(e){}}
+  cerrar();toast("Producto guardado");await cargarTienda();
+}
+async function borrarProd(id){
+  const p=S.prods.find(x=>x.id===id);if(!p)return;
+  if(!confirm(`¿Eliminar "${p.nombre}" de la tienda?\nNo se puede deshacer.`))return;
+  const r=await sb.from("productos").delete().eq("id",id).select("id");
+  if(r.error||!(r.data||[]).length)return toast("No se pudo eliminar");
+  if(p.imagen){try{await sb.storage.from("productos").remove([p.imagen])}catch(e){}}
+  cerrar();toast("Producto eliminado");await cargarTienda();
+}
+function editCat(id){
+  const c=id?S.cats.find(x=>x.id===id):null;
+  const sig=S.cats.reduce((m,x)=>Math.max(m,x.orden),0)+1;
+  abrir(`<div class="sh"><h3>${c?"Editar categoría":"Nueva categoría"}</h3><button class="ico" onclick="cerrar()">&#10005;</button></div>
+  <label class="l">Nombre</label><input id="cgNom" maxlength="60" placeholder="Nombre de la categoría" value="${c?esc(c.nombre):""}">
+  <label class="l">Posición (1 sale primero)</label><input id="cgOrd" type="number" inputmode="numeric" value="${c?c.orden:sig}">
+  <label class="rem"><input type="checkbox" id="cgAct" ${!c||c.activa?"checked":""}><span>Visible en la tienda</span></label>
+  <button class="btn" id="cgOk" style="margin-bottom:0" onclick="guardarCat(${c?c.id:"null"})">Guardar</button>
+  ${c?`<button class="btn ghost sm" style="margin-top:14px" onclick="borrarCat(${c.id})">Eliminar categoría</button>`:""}`);
+}
+async function guardarCat(id){
+  const nombre=$("#cgNom").value.trim(),orden=parseInt($("#cgOrd").value||"0",10)||0;
+  if(!nombre)return toast("Escribe el nombre");
+  const b=$("#cgOk");b.disabled=true;
+  const row={nombre,orden,activa:$("#cgAct").checked};
+  const r=id?await sb.from("categorias").update(row).eq("id",id).select("id"):await sb.from("categorias").insert(row).select("id");
+  b.disabled=false;
+  if(r.error||!(r.data||[]).length)return toast("No se pudo guardar la categoría");
+  cerrar();toast("Categoría guardada");await cargarTienda();
+}
+async function borrarCat(id){
+  const c=S.cats.find(x=>x.id===id);if(!c)return;
+  const n=S.prods.filter(p=>p.categoria_id===id).length;
+  if(!confirm(`¿Eliminar la categoría "${c.nombre}"?${n?`\nSus ${n} producto${n>1?"s":""} pasarán a "Sin categoría".`:""}`))return;
+  const r=await sb.from("categorias").delete().eq("id",id).select("id");
+  if(r.error||!(r.data||[]).length)return toast("No se pudo eliminar");
+  cerrar();toast("Categoría eliminada");await cargarTienda();
+}
 
 /* ---------- FAB ---------- */
 function toggleFab(){
