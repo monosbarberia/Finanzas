@@ -385,6 +385,13 @@ label.l{display:block;font-style:italic;opacity:.8;font-size:.95em;margin:0 0 4p
 @keyframes fabPop{0%{opacity:0;transform:translateY(26px) scale(.7)}55%{opacity:1;transform:translateY(-8px) scale(1.07)}78%{transform:translateY(2px) scale(.97)}100%{opacity:1;transform:none}}
 @keyframes fabOut{0%{opacity:1;transform:none}30%{transform:translateY(-6px) scale(1.04)}100%{opacity:0;transform:translateY(22px) scale(.7)}}
 
+/* El contenedor del botón + no debe tapar lo que hay debajo */
+.fab-wrap{pointer-events:none}
+.fab{pointer-events:auto}
+.fab-menu,.fab-menu.show{pointer-events:none}
+.fab-menu.show .fab-item{pointer-events:auto}
+.fab-menu.closing .fab-item{pointer-events:none}
+
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
