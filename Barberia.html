@@ -722,9 +722,9 @@ async function recargar(manual){
     res.sort((a,b)=>b.fecha<a.fecha?-1:b.fecha>a.fecha?1:0).forEach(g=>{
       if(g.nombre==="Ingreso extra"&&!g.tel)return;
       let c=cm.get(g.key);
-      if(!c)c=cm.set(g.key,{key:g.key,nombre:g.nombre,tel:g.tel,items:[],usdItems:[],total:0,usdTotal:0,vis:0,prop:0,desc:0,ns:0,deuda:0,nDeuda:0}).get(g.key);
+      if(!c)c=cm.set(g.key,{key:g.key,nombre:g.nombre,tel:g.tel,items:[],usdItems:[],total:0,totalV:0,usdTotal:0,vis:0,prop:0,desc:0,ns:0,deuda:0,nDeuda:0}).get(g.key);
       if(esUsd(g)){c.usdItems.push(g);c.usdTotal+=g.con||0}
-      else{c.items.push(g);if(g.cob!=null){c.total+=g.con;c.vis++;c.prop+=g.prop;c.desc+=g.desc}if(g.ns){c.ns++;if(!g.nsc){c.nDeuda++;c.deuda+=g.esp}}}
+      else{c.items.push(g);if(g.cob!=null){c.total+=g.con;if(!esPedido(g)){c.vis++;c.totalV+=g.con}c.prop+=g.prop;c.desc+=g.desc}if(g.ns){c.ns++;if(!g.nsc){c.nDeuda++;c.deuda+=g.esp}}}
     });
     S.cli=cm;
     pintaCaja();pintaCli();if(typeof pintaCal==='function' && !$('#agenda-calendario').hidden)pintaCal();
@@ -784,7 +784,7 @@ function pintaCli(){
   const pos=new Map(todos.map((c,i)=>[c.key,i+1]));
   const l=todos.filter(c=>(S.filtro==="todos"||c.nDeuda>0)&&(!q||(c.nombre||"").toLowerCase().includes(q)||(c.tel||"").includes(q)));
   $("#cliSum").textContent=l.length?"Ranking por total pagado"+(T?" · USD al cambio de hoy":""):"";
-  $("#cliLista").innerHTML=l.length?l.map(c=>`<div class="row" data-ck="${esc(c.key)}"><div><b><span class="pos">${pos.get(c.key)}</span>${esc(c.nombre||"Sin nombre")}</b><small>${c.vis} visitas${c.vis?" · prom. "+fmt(c.total/c.vis):""}${c.nDeuda?`<span class="tag debt">Debe ${c.nDeuda} · ${fmt(c.deuda)}</span>`:""}</small></div><div class="amt">${fmt(c.total)}<small style="display:block;color:#a9d2ff">${c.usdTotal>0?fmtUsd(c.usdTotal)+" USD":""}</small></div></div>`).join(""):'<div class="empty">No hay clientes que mostrar</div>';
+  $("#cliLista").innerHTML=l.length?l.map(c=>`<div class="row" data-ck="${esc(c.key)}"><div><b><span class="pos">${pos.get(c.key)}</span>${esc(c.nombre||"Sin nombre")}</b><small>${c.vis} visitas${c.vis?" · prom. "+fmt(c.totalV/c.vis):""}${c.nDeuda?`<span class="tag debt">Debe ${c.nDeuda} · ${fmt(c.deuda)}</span>`:""}</small></div><div class="amt">${fmt(c.total)}<small style="display:block;color:#a9d2ff">${c.usdTotal>0?fmtUsd(c.usdTotal)+" USD":""}</small></div></div>`).join(""):'<div class="empty">No hay clientes que mostrar</div>';
 }
 $("#cliLista").onclick=e=>{const r=e.target.closest(".row[data-ck]");if(r){const k=r.dataset.ck;later(()=>ficha(k))}};
 const filaCob=g=>`<div class="row" ${g.cob!=null?`data-k="${esc(g.k)}"`:'style="cursor:default"'}><div><b>${bonita(g.fecha)}</b><small>${esc((g.serv||"").replace(/^USD:\s*/,""))}${g.ns?`<span class="tag ${g.nsc?"":"debt"}">No vino${g.nsc?" · pagado":""}</span>`:""}</small></div><div class="amt"${esUsd(g)?' style="color:#a9d2ff"':""}>${g.cob!=null?(esUsd(g)?fmtUsd(g.con):fmt(g.con)):"—"}<small>${g.prop?`<span class="tag">+${fmt(g.prop)}</span>`:""}${g.desc?`<span class="tag">−${fmt(g.desc)}</span>`:""}</small></div></div>`;
@@ -807,7 +807,7 @@ function ficha(k){
   ${c.nDeuda?`<div class="alert">Debe ${c.nDeuda} turno${c.nDeuda>1?"s":""} por no asistir: ${fmt(c.deuda)}</div>`:""}
   ${deudasHtml}
   <div class="sec-title">Pagado en CUP</div>
-  <div class="stats"><div><b>${fmt(c.total)}</b><small>Ingresado</small></div><div><b>${c.vis}</b><small>Visitas</small></div><div><b>${c.vis?fmt(c.total/c.vis):"$0"}</b><small>Promedio</small></div>
+  <div class="stats"><div><b>${fmt(c.total)}</b><small>Ingresado</small></div><div><b>${c.vis}</b><small>Visitas</small></div><div><b>${c.vis?fmt(c.totalV/c.vis):"$0"}</b><small>Promedio</small></div>
   <div><b>${fmt(c.prop)}</b><small>Propinas</small></div><div><b>${fmt(c.desc)}</b><small>Descuentos</small></div><div><b>${c.ns}</b><small>No vino</small></div></div>
   ${c.items.map(filaCob).join("")||'<div class="empty" style="padding:12px 0">Sin cobros en CUP</div>'}
   <div class="sec-title usd">Pagado en USD</div>
@@ -1053,6 +1053,7 @@ async function borrarInv(id){
 
 
 /* ---------- USD ---------- */
+const esPedido=g=>/^(Complemento CUP: )?Pedido #/.test(String(g.serv||""));
 const esUsd=g=>g.moneda==="USD"||String(g.serv||"").startsWith("USD:");
 const fmtUsd=n=>"$"+(Math.round((+n||0)*100)/100).toLocaleString("en-US",{maximumFractionDigits:2});
 const nk=s=>String(s||"").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
@@ -1678,7 +1679,7 @@ async function borrarCat(id){
 
 /* ---------- PEDIDOS DE LA TIENDA ---------- */
 const diaPed=f=>{if(!f)return "";const d=new Date(f+"T12:00:00");return DIAS[d.getDay()]+" "+d.getDate()+" "+MESES[d.getMonth()]};
-const cuandoPed=p=>p.tipo==="domicilio"?(diaPed(p.fecha_entrega)+" · "+(p.ventana==="manana"?"en la mañana":"después de las 5:30 pm")):"Recoger en la barbería";
+const cuandoPed=p=>p.tipo==="domicilio"?(diaPed(p.fecha_entrega)+(p.ventana==="manana"?" · en la mañana":"")):"Recoger en la barbería";
 const itemsPed=p=>(p.pedido_items||[]);
 const totPed=p=>{const T=p.tasa>0?+p.tasa:0,sub=+p.subtotal_usd,dom=+p.domicilio_cup;return{sub,dom,T,cup:T?Math.round(sub*T)+dom:0}};
 function pintaPed(){
@@ -1695,16 +1696,16 @@ function abrirPed(id){
   const t=totPed(p),dom=p.tipo==="domicilio",its=itemsPed(p);
   const acc=p.estado==="nuevo"?`<button class="btn" style="margin-bottom:12px" onclick="estadoPed(${p.id},'preparado')">Marcar preparado</button>`
     :p.estado==="preparado"?`<button class="btn" style="margin-bottom:12px" onclick="later(()=>cobrarPedido(${p.id}))">Entregado y cobrar</button>`:"";
-  const can=(p.estado==="nuevo"||p.estado==="preparado")?`<button class="btn xs danger" onclick="estadoPed(${p.id},'cancelado')">Cancelar pedido</button>`:"";
+  const can=(p.estado==="nuevo"||p.estado==="preparado")?`<button class="btn xs danger" onclick="estadoPed(${p.id},'cancelado')">Cancelar pedido</button>`:(p.estado==="entregado"?`<button class="btn xs danger" onclick="deshacerEntrega(${p.id})">Deshacer entrega y cobro</button>`:"");
   abrir(`<div class="sh"><h3>Pedido #${p.id}</h3><button class="ico" onclick="cerrar()">&#10005;</button></div>
   <div class="frow"><span>Cliente</span><b>${esc(p.nombre)}</b></div>
   <div class="frow"><span>Teléfono</span><b>${esc(p.telefono)}</b></div>
-  <div class="frow"><span>${dom?"Domicilio":"Recoger"}</span><b>${esc(cuandoPed(p))}</b></div>
+  <div class="frow"><span>${dom?"Entrega":"Recoger"}</span><b>${esc(cuandoPed(p))}</b></div>
   ${dom?`<p style="margin:10px 0 0;color:var(--suave)">${esc(p.direccion||"")}</p>`:""}
   ${p.notas?`<p style="margin:6px 0 0;color:var(--suave);font-style:italic">Nota: ${esc(p.notas)}</p>`:""}
   <div class="sec-title">Productos</div>
   ${its.map(i=>`<div class="frow"><span>${i.cantidad} × ${esc(i.nombre)}</span><b>${fmtUsd(i.precio_usd*i.cantidad)} USD</b></div>`).join("")}
-  <p style="margin:12px 0 18px"><b>${fmtUsd(t.sub)} USD</b>${t.T?` (= ${fmt(t.sub*t.T)} CUP)`:""}${t.dom?` + <b>${fmt(t.dom)} CUP</b> de domicilio`:""}${t.cup?`<br><span style="color:var(--suave)">Total aprox.: ${fmt(t.cup)} CUP</span>`:""}</p>
+  <p style="margin:12px 0 18px"><b>${fmtUsd(t.sub)} USD</b>${t.T?` (= ${fmt(t.sub*t.T)} CUP)`:""}${t.dom?` + <b>${fmt(t.dom)} CUP</b> de entrega`:""}${t.cup?`<br><span style="color:var(--suave)">Total aprox.: ${fmt(t.cup)} CUP</span>`:""}</p>
   ${acc}
   <div class="grid2" style="margin:0">${can}<button class="btn xs ghost"${can?"":' style="grid-column:1/-1"'} onclick="cerrar()">Cerrar</button></div>`);
 }
@@ -1714,6 +1715,15 @@ async function estadoPed(id,nuevo){
   const r=await sb.from("pedidos").update({estado:nuevo}).eq("id",id).eq("estado",p.estado).select("id");
   if(r.error||!(r.data||[]).length)return toast("No se pudo cambiar el estado");
   cerrar();toast(nuevo==="cancelado"?"Pedido cancelado":"Pedido preparado");await cargarTienda();
+}
+async function deshacerEntrega(id){
+  if(!confirm("¿Deshacer el cobro del pedido #"+id+"?\nSe quita de la Caja y el pedido vuelve a Preparado."))return;
+  const a=await sb.from("turnos").delete().like("servicios","Pedido #"+id+":%").like("turno","Extra%").select("id");
+  const b=await sb.from("turnos").delete().like("servicios","Complemento CUP: Pedido #"+id+":%").like("turno","Extra%").select("id");
+  if(a.error||b.error)return toast("No se pudo quitar el cobro");
+  const r=await sb.from("pedidos").update({estado:"preparado"}).eq("id",id).eq("estado","entregado").select("id");
+  if(r.error||!(r.data||[]).length)return toast("Cobro quitado, pero no se pudo cambiar el estado");
+  cerrar();toast("Entrega deshecha");S.dia=hoy();await recargar();await cargarTienda();
 }
 /* Entregar y cobrar: USD y CUP, igual que una cita. Queda en la Caja y en el historial del cliente */
 let CP={id:0,sub:0,dom:0,E:0,manual:false};
