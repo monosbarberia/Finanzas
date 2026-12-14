@@ -1547,7 +1547,7 @@ async function cargarTienda(){
   try{
     const [c,p,d]=await Promise.all([
       sb.from("categorias").select("id,nombre,orden,activa").order("orden").order("nombre"),
-      sb.from("productos").select("id,categoria_id,nombre,descripcion,precio_usd,stock,imagen,orden,activo").order("nombre"),
+      sb.from("productos").select("id,categoria_id,nombre,descripcion,palabras,precio_usd,stock,imagen,orden,activo").order("nombre"),
       sb.from("pedidos").select("id,created_at,nombre,telefono,tipo,direccion,notas,fecha_entrega,ventana,subtotal_usd,domicilio_cup,tasa,estado,pedido_items(nombre,precio_usd,cantidad)").order("id",{ascending:false}).limit(200)]);
     if(c.error||p.error||d.error)throw (c.error||p.error||d.error);
     S.cats=c.data||[];S.prods=p.data||[];S.peds=d.data||[];
@@ -1609,6 +1609,7 @@ function editProd(id){
   </div>
   <label class="l">Nombre</label><input id="pfNom" maxlength="80" placeholder="Nombre del producto" value="${p?esc(p.nombre):""}">
   <label class="l">Descripción</label><textarea id="pfDes" maxlength="400" rows="3" placeholder="Opcional">${p?esc(p.descripcion||""):""}</textarea>
+  <label class="l">Palabras para buscar (opcional)</label><input id="pfPal" maxlength="200" placeholder="pomada, fijador, wax" value="${p?esc(p.palabras||""):""}">
   <label class="l">Categoría</label><select id="pfCat">${opts}</select>
   <label class="l">Precio en USD</label><input id="pfPre" type="number" inputmode="decimal" step="0.01" placeholder="0.00" value="${p?nn(p.precio_usd):""}">
   <label class="l">Stock disponible</label><input id="pfSt" type="number" inputmode="numeric" placeholder="0" value="${p?p.stock:""}">
@@ -1631,7 +1632,7 @@ async function guardarProd(){
     if(up.error){fin();return toast("No se pudo subir la foto")}
     path=subida;
   }
-  const row={nombre,descripcion:$("#pfDes").value.trim()||null,categoria_id:$("#pfCat").value?+$("#pfCat").value:null,precio_usd:pre,stock:st,activo:$("#pfAct").checked,imagen:path};
+  const row={nombre,descripcion:$("#pfDes").value.trim()||null,palabras:$("#pfPal").value.trim()||null,categoria_id:$("#pfCat").value?+$("#pfCat").value:null,precio_usd:pre,stock:st,activo:$("#pfAct").checked,imagen:path};
   const r=PF.id?await sb.from("productos").update(row).eq("id",PF.id).select("id"):await sb.from("productos").insert(row).select("id");
   if(r.error||!(r.data||[]).length){
     if(subida){try{await sb.storage.from("productos").remove([subida])}catch(e){}}
