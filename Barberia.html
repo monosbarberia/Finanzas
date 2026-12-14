@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0f2a1a">
-<title>PRUEBA · Caja</title>
+<title>Mono's · Caja</title>
 <link rel="icon" type="image/jpeg" href="favicon.jpg">
 <link rel="apple-touch-icon" href="favicon.jpg">
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600;700&display=swap" rel="stylesheet">
@@ -502,10 +502,19 @@ textarea:focus{border-color:#2ecc71}
 
   <section class="view" id="v-tienda">
     <div class="subtabs" id="tnTabs">
-      <button class="on" data-a="prod">Productos</button>
+      <button class="on" data-a="ped">Pedidos</button>
+      <button data-a="prod">Productos</button>
       <button data-a="cat">Categorías</button>
     </div>
-    <div id="tn-prod">
+    <div id="tn-ped">
+      <div class="box">
+        <div class="seg" id="pedSeg">
+          <button data-f="nuevo" class="on" style="font-size:.82em">Nuevos</button><button data-f="preparado" style="font-size:.82em">Preparados</button><button data-f="entregado" style="font-size:.82em">Entregados</button><button data-f="cancelado" style="font-size:.82em">Cancelados</button>
+        </div>
+        <div id="tnPeds"></div>
+      </div>
+    </div>
+    <div id="tn-prod" hidden>
       <button class="btn" onclick="later(()=>editProd())">+ Nuevo producto</button>
       <div class="box"><div id="tnLista"></div></div>
     </div>
@@ -586,7 +595,7 @@ textarea:focus{border-color:#2ecc71}
   <button data-v="caja">Caja</button>
   <button data-v="inv">Inventario<i class="bdg" id="invBdg" hidden></i></button>
   <button data-v="clientes">Clientes</button>
-  <button data-v="tienda">Tienda</button>
+  <button data-v="tienda">Tienda<i class="bdg" id="tnBdg" hidden></i></button>
 </nav>
 </div>
 
@@ -650,8 +659,8 @@ async function entrar(){
   if(data===false){alert("Este usuario no tiene permisos de administrador.");return salir()}
   $("#bFec").min=hoy();$("#bFec").value=S.bdia;
   try{irTab(sessionStorage.getItem("tab")||"cli")}catch(e){}
-  await recargar();initFijos();cargarBloq();
-  document.addEventListener("visibilitychange",()=>{if(!document.hidden)recargar()});
+  await recargar();initFijos();cargarBloq();setTimeout(()=>{if(typeof cargarTienda==="function")cargarTienda()},500);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden){recargar();cargarTienda()}});
 }
 
 async function traerTodo(){
@@ -1403,7 +1412,9 @@ function bindCliente(nomId,telId){
   });
 }
 bindCliente("fNom","fTel");bindCliente("cbNom","cbTel");
-subtabs("tnTabs",{prod:"tn-prod",cat:"tn-cat"},a=>{if(a==="prod")pintaProd();else pintaCat()});
+subtabs("tnTabs",{ped:"tn-ped",prod:"tn-prod",cat:"tn-cat"},a=>{if(a==="ped")pintaPed();else if(a==="prod")pintaProd();else pintaCat()});
+$("#pedSeg").onclick=e=>{const b=e.target.closest("button");if(!b)return;S.pedF=b.dataset.f;$$("#pedSeg button").forEach(x=>x.classList.toggle("on",x===b));pintaPed()};
+$("#tnPeds").onclick=e=>{const r=e.target.closest(".row[data-pd]");if(r){const id=+r.dataset.pd;later(()=>abrirPed(id))}};
 $("#tnLista").onclick=e=>{const r=e.target.closest(".row[data-p]");if(r){const id=+r.dataset.p;later(()=>editProd(id))}};
 $("#tnCats").onclick=e=>{const r=e.target.closest(".row[data-c]");if(r){const id=+r.dataset.c;later(()=>editCat(id))}};
 // Deslizar la ventana hacia abajo para cerrarla (desde la parte de arriba)
@@ -1529,17 +1540,18 @@ const formMonedas=(usd,cup)=>`<label class="l">Precio cobrado</label>
     <div class="dif" id="cobDif"></div>`;
 
 /* ---------- TIENDA ---------- */
-S.cats=[];S.prods=[];
+S.cats=[];S.prods=[];S.peds=[];S.pedF="nuevo";
 const imgUrl=p=>p?SB_URL+"/storage/v1/object/public/productos/"+encodeURIComponent(p):"";
 async function cargarTienda(){
   try{
-    const [c,p]=await Promise.all([
+    const [c,p,d]=await Promise.all([
       sb.from("categorias").select("id,nombre,orden,activa").order("orden").order("nombre"),
-      sb.from("productos").select("id,categoria_id,nombre,descripcion,precio_usd,stock,imagen,orden,activo").order("nombre")]);
-    if(c.error||p.error)throw (c.error||p.error);
-    S.cats=c.data||[];S.prods=p.data||[];
+      sb.from("productos").select("id,categoria_id,nombre,descripcion,precio_usd,stock,imagen,orden,activo").order("nombre"),
+      sb.from("pedidos").select("id,created_at,nombre,telefono,tipo,direccion,notas,fecha_entrega,ventana,subtotal_usd,domicilio_cup,tasa,estado,pedido_items(nombre,precio_usd,cantidad)").order("id",{ascending:false}).limit(200)]);
+    if(c.error||p.error||d.error)throw (c.error||p.error||d.error);
+    S.cats=c.data||[];S.prods=p.data||[];S.peds=d.data||[];
   }catch(e){return toast("No se pudo cargar la tienda")}
-  pintaProd();pintaCat();
+  pintaProd();pintaCat();pintaPed();
 }
 function pintaProd(){
   const el=$("#tnLista");if(!el)return;
@@ -1662,6 +1674,105 @@ async function borrarCat(id){
   const r=await sb.from("categorias").delete().eq("id",id).select("id");
   if(r.error||!(r.data||[]).length)return toast("No se pudo eliminar");
   cerrar();toast("Categoría eliminada");await cargarTienda();
+}
+
+/* ---------- PEDIDOS DE LA TIENDA ---------- */
+const diaPed=f=>{if(!f)return "";const d=new Date(f+"T12:00:00");return DIAS[d.getDay()]+" "+d.getDate()+" "+MESES[d.getMonth()]};
+const cuandoPed=p=>p.tipo==="domicilio"?(diaPed(p.fecha_entrega)+" · "+(p.ventana==="manana"?"en la mañana":"después de las 5:30 pm")):"Recoger en la barbería";
+const itemsPed=p=>(p.pedido_items||[]);
+const totPed=p=>{const T=p.tasa>0?+p.tasa:0,sub=+p.subtotal_usd,dom=+p.domicilio_cup;return{sub,dom,T,cup:T?Math.round(sub*T)+dom:0}};
+function pintaPed(){
+  const nuevos=S.peds.filter(p=>p.estado==="nuevo").length,bd=$("#tnBdg");
+  if(bd){bd.hidden=!nuevos;bd.textContent=nuevos}
+  const bt=$('#tnTabs button[data-a="ped"]');if(bt)bt.textContent="Pedidos"+(nuevos?" ("+nuevos+")":"");
+  const el=$("#tnPeds");if(!el)return;
+  const l=S.peds.filter(p=>p.estado===S.pedF);
+  el.innerHTML=l.length?l.map(p=>{const t=totPed(p),n=itemsPed(p).reduce((x,i)=>x+i.cantidad,0);
+    return `<div class="row" data-pd="${p.id}"><div><b>#${p.id} · ${esc(p.nombre)}</b><small>${esc(cuandoPed(p))} · ${n} producto${n!==1?"s":""}</small></div><div class="amt">${fmtUsd(t.sub)} USD<small>${t.dom?"+ "+fmt(t.dom)+" CUP":"&nbsp;"}</small></div></div>`}).join(""):'<div class="empty">No hay pedidos en este estado</div>';
+}
+function abrirPed(id){
+  const p=S.peds.find(x=>x.id===id);if(!p)return toast("No se encontró el pedido");
+  const t=totPed(p),dom=p.tipo==="domicilio",its=itemsPed(p);
+  const acc=p.estado==="nuevo"?`<button class="btn" style="margin-bottom:12px" onclick="estadoPed(${p.id},'preparado')">Marcar preparado</button>`
+    :p.estado==="preparado"?`<button class="btn" style="margin-bottom:12px" onclick="later(()=>cobrarPedido(${p.id}))">Entregado y cobrar</button>`:"";
+  const can=(p.estado==="nuevo"||p.estado==="preparado")?`<button class="btn xs danger" onclick="estadoPed(${p.id},'cancelado')">Cancelar pedido</button>`:"";
+  abrir(`<div class="sh"><h3>Pedido #${p.id}</h3><button class="ico" onclick="cerrar()">&#10005;</button></div>
+  <div class="frow"><span>Cliente</span><b>${esc(p.nombre)}</b></div>
+  <div class="frow"><span>Teléfono</span><b>${esc(p.telefono)}</b></div>
+  <div class="frow"><span>${dom?"Domicilio":"Recoger"}</span><b>${esc(cuandoPed(p))}</b></div>
+  ${dom?`<p style="margin:10px 0 0;color:var(--suave)">${esc(p.direccion||"")}</p>`:""}
+  ${p.notas?`<p style="margin:6px 0 0;color:var(--suave);font-style:italic">Nota: ${esc(p.notas)}</p>`:""}
+  <div class="sec-title">Productos</div>
+  ${its.map(i=>`<div class="frow"><span>${i.cantidad} × ${esc(i.nombre)}</span><b>${fmtUsd(i.precio_usd*i.cantidad)} USD</b></div>`).join("")}
+  <p style="margin:12px 0 18px"><b>${fmtUsd(t.sub)} USD</b>${t.T?` (= ${fmt(t.sub*t.T)} CUP)`:""}${t.dom?` + <b>${fmt(t.dom)} CUP</b> de domicilio`:""}${t.cup?`<br><span style="color:var(--suave)">Total aprox.: ${fmt(t.cup)} CUP</span>`:""}</p>
+  ${acc}
+  <div class="grid2" style="margin:0">${can}<button class="btn xs ghost"${can?"":' style="grid-column:1/-1"'} onclick="cerrar()">Cerrar</button></div>`);
+}
+async function estadoPed(id,nuevo){
+  const p=S.peds.find(x=>x.id===id);if(!p)return;
+  if(nuevo==="cancelado"&&!confirm("¿Cancelar el pedido #"+id+"?\nLos productos vuelven al stock de la tienda."))return;
+  const r=await sb.from("pedidos").update({estado:nuevo}).eq("id",id).eq("estado",p.estado).select("id");
+  if(r.error||!(r.data||[]).length)return toast("No se pudo cambiar el estado");
+  cerrar();toast(nuevo==="cancelado"?"Pedido cancelado":"Pedido preparado");await cargarTienda();
+}
+/* Entregar y cobrar: USD y CUP, igual que una cita. Queda en la Caja y en el historial del cliente */
+let CP={id:0,sub:0,dom:0,E:0,manual:false};
+function cobrarPedido(id){
+  const p=S.peds.find(x=>x.id===id);if(!p)return;
+  const T=tasa(),t=totPed(p),E=T?Math.round(t.sub*T)+t.dom:0;
+  CP={id,sub:t.sub,dom:t.dom,E,manual:false};
+  abrir(`<div class="sh"><h3>Cobrar pedido #${id}</h3><button class="ico" onclick="cerrar()">&#10005;</button></div>
+  <p style="color:var(--suave);margin:0 0 6px">${esc(p.nombre)}</p>
+  <div class="sum" style="margin-bottom:14px">Precio esperado: <b>${fmtUsd(t.sub)} USD</b>${t.dom?` + <b>${fmt(t.dom)} CUP</b>`:""}${E?` (= ${fmt(E)} CUP al cambio de hoy)`:""}</div>
+  <label class="l">Precio cobrado</label>
+  <div class="grid2" style="margin:0 0 4px">
+    <div><label class="l">USD</label><input id="cpUsd" type="number" inputmode="decimal" step="0.01" placeholder="0.00" value="${t.sub>0?nn(t.sub):""}" oninput="cpAuto()"></div>
+    <div><label class="l">CUP</label><input id="cpCup" type="number" inputmode="decimal" placeholder="0" value="${t.dom||""}" oninput="CP.manual=true;cpDif()"></div>
+  </div>
+  <div class="dif" id="cpDif"></div>
+  <button class="btn" id="cpOk" onclick="guardarCobroPedido()">Confirmar entrega y cobro</button>`);
+  cpDif();
+}
+function cpAuto(){
+  const T=tasa(),u=num($("#cpUsd").value);
+  if(!CP.manual&&T&&CP.E>0)$("#cpCup").value=Math.max(Math.round(CP.E-u*T),0)||"";
+  cpDif();
+}
+function cpDif(){
+  const u=num($("#cpUsd").value),q=num($("#cpCup").value),T=tasa();
+  let t="";
+  if((u>0||q>0)&&CP.E>0&&(T||!(u>0))){const d=Math.round(u*T+q-CP.E);t=d>0?"Propina: "+fmt(d)+" CUP":d<0?"Descuento: "+fmt(-d)+" CUP":"Exacto"}
+  $("#cpDif").textContent=t;
+}
+async function guardarCobroPedido(){
+  const p=S.peds.find(x=>x.id===CP.id);if(!p)return;
+  const u=num($("#cpUsd").value),q=num($("#cpCup").value),T=tasa(),E=CP.E;
+  if(!(u>0||q>0))return toast("Escribe cuánto cobraste");
+  if(u>0&&!T&&q>0)return toast("No hay tasa registrada para combinar monedas");
+  const srv="Pedido #"+p.id+": "+itemsPed(p).map(i=>i.cantidad+"× "+i.nombre).join(", ");
+  const dif=(esp,cob)=>({propina:r2(Math.max(cob-esp,0)),descuento:r2(Math.max(esp-cob,0))});
+  const base={fecha:hoy(),estado:"ocupado",nombre:p.nombre,telefono:p.telefono,notificado:true,servicios:srv,no_show:false,cancelado:false};
+  const expUsd=T&&E?E/T:CP.sub,rows=[];
+  const rid=crypto.randomUUID();
+  if(u>0&&!(q>0)){
+    const esp=r2(expUsd);rows.push({...base,turno:turnoExtra(),reserva_id:rid,moneda:"USD",total:Math.round(u),precio_esperado:esp,precio_cobrado:u,...dif(esp,u)});
+  }else if(!(u>0)){
+    const esp=E>0?E:q;rows.push({...base,turno:turnoExtra(),reserva_id:rid,moneda:"CUP",total:Math.round(q),precio_esperado:esp,precio_cobrado:q,...dif(esp,q)});
+  }else{
+    const part=r2(Math.min(u,expUsd)),rem=Math.max(E-Math.round(part*T),0),rid2=crypto.randomUUID();
+    rows.push({...base,turno:turnoExtra(),reserva_id:rid,moneda:"USD",total:Math.round(u),precio_esperado:part,precio_cobrado:u,propina:r2(u-part),descuento:0});
+    rows.push({...base,turno:turnoExtra(),reserva_id:rid2,reserva_origen:rid,moneda:"CUP",servicios:"Complemento CUP: "+srv,total:Math.round(q),precio_esperado:rem,precio_cobrado:q,...dif(rem,q)});
+  }
+  const b=$("#cpOk");b.disabled=true;b.textContent="Guardando...";
+  const fin=()=>{b.disabled=false;b.textContent="Confirmar entrega y cobro"};
+  const ins=await sb.from("turnos").insert(rows);
+  if(ins.error){fin();return toast("No se pudo registrar el cobro")}
+  const up=await sb.from("pedidos").update({estado:"entregado"}).eq("id",p.id).in("estado",["nuevo","preparado"]).select("id");
+  if(up.error||!(up.data||[]).length){
+    await sb.from("turnos").delete().in("reserva_id",rows.map(r=>r.reserva_id));
+    fin();return toast("No se pudo marcar como entregado");
+  }
+  cerrar();toast("Entregado y cobrado");S.dia=hoy();await recargar();await cargarTienda();
 }
 
 /* ---------- FAB ---------- */
