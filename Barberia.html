@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#0f2a1a">
+<meta name="theme-color" content="#12301f">
 <title>Mono's · Caja</title>
 <link rel="icon" type="image/jpeg" href="favicon.jpg">
 <link rel="apple-touch-icon" href="favicon.jpg">
@@ -265,12 +265,12 @@ label.l{display:block;font-style:italic;opacity:.8;font-size:.95em;margin:0 0 4p
 .duo .big{font-size:clamp(1.8em,9.5vw,2.5em);margin:4px 0 10px}
 .duo .usdc{background:linear-gradient(180deg,#fff,#a9d2ff);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 .card.usd{cursor:pointer;border-color:rgba(120,185,255,.38);background:linear-gradient(160deg,rgba(40,80,120,.28),rgba(0,0,0,.14))}
-.card.usd b{color:#a9d2ff}.card.usd small{color:rgba(169,210,255,.9)}
+.card.usd b{color:var(--usd)}.card.usd small{color:rgba(169,210,255,.9)}
 .note{font-size:.72em;font-style:italic;opacity:.85;margin-top:4px;color:var(--suave)}
-.tag.usd{color:#a9d2ff;border-color:rgba(169,210,255,.45)}
+.tag.usd{color:var(--usd);border-color:rgba(169,210,255,.45)}
 .sec-title{font-size:1.02em;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin:18px 0 8px;color:var(--oro)}
-.sec-title.usd{color:#a9d2ff}
-.stats.usd-stats div{border-color:rgba(169,210,255,.3)}.stats.usd-stats b{color:#a9d2ff}
+.sec-title.usd{color:var(--usd)}
+.stats.usd-stats div{border-color:rgba(169,210,255,.3)}.stats.usd-stats b{color:var(--usd)}
 .row.sel{background:rgba(203,178,106,.18);border-radius:8px}
 .card b,.n,.amt,.stats b{font-variant-numeric:lining-nums}
 
@@ -404,13 +404,77 @@ textarea:focus{border-color:#2ecc71}
 .tn-foto{height:190px;border-radius:12px;overflow:hidden;background:rgba(0,0,0,.3);border:1px dashed var(--line);display:flex;align-items:center;justify-content:center;margin-bottom:10px;color:var(--suave)}
 .tn-foto img{width:100%;height:100%;object-fit:cover}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ===== Tema igual que reservas y tienda ===== */
+:root{--verde:#14241a;--crema:#111a2b;--suave:#5f6674;--oro:#9a7b35;--linea:#e8dcc0;--line:#e8dcc0;--bad:#b3261e;--g:#fff;--usd:#1f5f99;
+--oro-grad:linear-gradient(100deg,#c8a15c,#e2c382 50%,#c8a15c);--serif:var(--sans)}
+body{background:#f8f4ea;color:#111a2b;font-size:16px}
+.wrap{padding-top:0}
+.top{margin:0 calc(50% - 50vw) 14px;padding:calc(env(safe-area-inset-top,0px) + 10px) max(16px,calc(50vw - 259px)) 10px;background:linear-gradient(115deg,#12301f,#25503a)}
+.top .ico{color:#d9b979;background:rgba(255,255,255,.08);border-color:rgba(217,185,121,.45)}
+.box,.card{background:#fcfaf4;border:1px solid var(--line);box-shadow:0 6px 16px rgba(90,70,30,.1)}
+.card::before{display:none}
+.card b,.amt,.stats b,.n,.frow b{color:#14301f}
+.card.usd{background:#f2f7fc;border-color:#bcd3ea}.card.usd b,.stats.usd-stats b,.sec-title.usd,.tag.usd{color:var(--usd)}.card.usd small{color:var(--usd)}
+.hero{--crema:#f3ead2;--suave:rgba(243,234,210,.75);--oro:#d9b979;--usd:#a9d2ff;color:var(--crema);background:linear-gradient(115deg,#12301f,#25503a);border-color:#25503a}
+.big{background:none;-webkit-text-fill-color:currentColor;color:#f6e7b0;filter:none}
+.duo .usdc{background:none;-webkit-text-fill-color:currentColor;color:#a9d2ff}
+input,select,textarea{background:#fff;color:#111a2b;border:1px solid #e6d9bd;box-shadow:none}
+input:focus,select:focus,textarea:focus{border-color:#c8a15c;box-shadow:0 0 0 2px rgba(200,161,92,.25)}
+input::placeholder{color:#8a948b}
+input[type=date]::-webkit-calendar-picker-indicator{filter:none}
+.btn{border-radius:8px;font-size:.95em;padding:14px;box-shadow:0 3px 8px rgba(120,90,30,.25)}
+.btn.ghost{background:#fcfaf4;border-color:#cfae6c;color:#9a7b35}
+.btn.danger{background:#fff;color:var(--bad)}
+.btn:disabled{background:#ede5d2;color:#8a7446}
+.seg button,.subtabs button,.chip,.slot,.cal-cell,.cal-slot,.ico,.mini,.stats div{background:#fff;border-color:var(--line)}
+.seg button.on,.subtabs button.on,.chip.on{background:var(--oro-grad);color:#14241a;border-color:#b8934a}
+.slot.on{background:#f4e9cf;border-color:#b8934a}.slot.blk.on{background:var(--bad);color:#fff}
+.cal-slot.free{background:transparent}
+.cal-slot.cobrado{background:#e3f3e8;border-color:#4c9a6a;color:#14301f}
+.cal-slot.ns{background:#fdf0ee;border-color:var(--bad)}
+.row,.inv,.frow{border-color:#eadfc6}.row.sel{background:#f4e9cf}
+.subs b{color:#14301f}.hero .subs b{color:#f3ead2}
+.sheet{background:#fcfaf4}
+.ov{background:rgba(15,30,20,.55)}
+.tabs{background:#fcfaf4;border-top-color:#eadfc6}
+.tabs button{color:#6b7280;opacity:1}.tabs button.on{color:#b08f4f}
+.fab{background:var(--oro-grad);color:#14241a}
+.fab-back{background:rgba(248,244,234,.6)}
+.sug,.tn-img,.tn-foto{background:#fff}
+.toast{background:#14301f;color:#e2c382}
+.login{display:block;padding:0 0 30px}
+.ltop{background:linear-gradient(115deg,#12301f,#25503a);padding:calc(34px + env(safe-area-inset-top,0px)) 20px 30px;text-align:center}
+.login .ltop .logo{width:230px;max-width:68%;height:auto;margin:0 auto 10px}
+.marca{margin:0;font:700 .95rem 'Cormorant Garamond',serif;letter-spacing:5px;text-transform:uppercase;color:#cbb26a}
+.login .box{width:auto;max-width:400px;margin:30px auto 0}
+@media(max-width:440px){.login .box{margin:30px 20px 0}}
+.login .box .rtc{text-align:left;font-style:normal;opacity:1;font-weight:700;font-size:.85rem;text-transform:uppercase;color:#bf9b55;margin:0 0 12px}
+/* Tamaños iguales a reservas y tienda */
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:15px;font-variant-numeric:lining-nums}
+.btn,.btn.sm,.btn.xs{min-height:34px;padding:8px 14px;border-radius:8px;font-size:.8rem;font-weight:700;letter-spacing:.4px}
+.btn.sm.ghost,.btn.ghost{min-height:32px;font-size:.66rem}
+.pill,.seg button,.subtabs button{min-height:34px;padding:6px 8px;border-radius:8px;font-size:.76rem}
+.chip,.slot,.fab-item{font-size:.82rem;border-radius:8px}
+input,select,textarea{font-size:16px;padding:0 14px;height:38px;border-radius:10px}
+textarea{height:auto;padding:10px 14px}
+input[type=date]{min-height:38px}
+label.l,.card small,.hlab,.duo small,.stats small{font-style:normal;font-size:.66rem;letter-spacing:1.5px;text-transform:uppercase}
+.sh h3,.box h3,.sec-title{font-size:.92rem!important;letter-spacing:0}
+.big{font-size:clamp(2rem,11vw,3rem)}.duo .big{font-size:clamp(1.5rem,8vw,2rem)}
+.card b,.stats b,.n{font-size:1.15rem}
+.row b,.inf b,.cal-slot .info b{font-size:.85rem}
+.row small,.inf small,.cal-slot .info small,.sum,.note,.dif,.subs{font-size:.73rem;font-style:normal}
+.cal-slot .hora,.amt{font-size:.92rem}
+.tabs button{font-size:.66rem;font-weight:500}.tabs button.on{font-weight:700}
 </style>
 </head>
 <body>
 
 <div id="loginV" class="login" hidden>
+  <div class="ltop"><img class="logo" src="logo.png" alt="Mono's" onerror="this.style.display='none'"><p class="marca">Barbería Holguín</p></div>
   <div class="box">
-    <img class="logo" src="logo.png" alt="Mono's" onerror="this.style.display='none'"><p>Caja y turnos</p>
+    <p class="rtc">Caja y turnos</p>
     <input id="lEm" type="email" placeholder="Correo" autocomplete="username">
     <input id="lPw" type="password" placeholder="Contraseña" autocomplete="current-password">
     <label class="rem"><input type="checkbox" id="lRem" checked><span>Mantener sesión iniciada<small id="lHint"></small></span></label>
@@ -443,8 +507,8 @@ textarea:focus{border-color:#2ecc71}
       </div>
     </div>
     <div class="grid2">
-      <div class="card" onclick="copiar(S.vw,this)"><small>Semana</small><b id="cW">$0</b><div class="note" id="cW0" style="color:#a9d2ff;opacity:1;font-size:.85em"></div></div>
-      <div class="card" onclick="copiar(S.vm,this)"><small>Mes</small><b id="cM">$0</b><div class="note" id="cM0" style="color:#a9d2ff;opacity:1;font-size:.85em"></div></div>
+      <div class="card" onclick="copiar(S.vw,this)"><small>Semana</small><b id="cW">$0</b><div class="note" id="cW0" style="color:var(--usd);opacity:1;font-size:.85em"></div></div>
+      <div class="card" onclick="copiar(S.vm,this)"><small>Mes</small><b id="cM">$0</b><div class="note" id="cM0" style="color:var(--usd);opacity:1;font-size:.85em"></div></div>
     </div>
     
     <div class="box">
@@ -763,7 +827,7 @@ function pintaCaja(){
   $("#perSum").textContent=it.length?`${cup.length} cobros · propinas ${fmt(p)} · descuentos ${fmt(ds)}${nUsd?` · ${nUsd} en USD`:""} · toca uno para editarlo`:"";
   $("#lista").innerHTML=it.length?it.map(c=>{
     const u=esUsd(c),sv=String(c.serv||"").replace(/^USD:\s*/,"");
-    return `<div class="row" data-k="${esc(c.k)}"><div><b>${esc(c.nombre||"Sin nombre")}</b><small>${esc(sv)}${S.per!=="dia"?" · "+bonita(c.fecha):""}</small></div><div class="amt"${u?' style="color:#a9d2ff"':""}>${u?fmtUsd(c.con)+" USD":fmt(c.con)}<small>${u?`<span class="tag usd">USD</span>`:`${c.prop?`<span class="tag">+${fmt(c.prop)}</span>`:""}${c.desc?`<span class="tag">−${fmt(c.desc)}</span>`:""}`}</small></div></div>`}).join(""):'<div class="empty">Todavía no hay cobros en este periodo</div>';
+    return `<div class="row" data-k="${esc(c.k)}"><div><b>${esc(c.nombre||"Sin nombre")}</b><small>${esc(sv)}${S.per!=="dia"?" · "+bonita(c.fecha):""}</small></div><div class="amt"${u?' style="color:var(--usd)"':""}>${u?fmtUsd(c.con)+" USD":fmt(c.con)}<small>${u?`<span class="tag usd">USD</span>`:`${c.prop?`<span class="tag">+${fmt(c.prop)}</span>`:""}${c.desc?`<span class="tag">−${fmt(c.desc)}</span>`:""}`}</small></div></div>`}).join(""):'<div class="empty">Todavía no hay cobros en este periodo</div>';
 }
 function moverDia(n){const d=addDays(S.dia,n);if(d>hoy())return;S.dia=d;pintaCaja()}
 $("#perSeg").onclick=e=>{const b=e.target.closest("button");if(!b)return;S.per=b.dataset.p;$$("#perSeg button").forEach(x=>x.classList.toggle("on",x===b));pintaCaja()};
@@ -784,10 +848,10 @@ function pintaCli(){
   const pos=new Map(todos.map((c,i)=>[c.key,i+1]));
   const l=todos.filter(c=>(S.filtro==="todos"||c.nDeuda>0)&&(!q||(c.nombre||"").toLowerCase().includes(q)||(c.tel||"").includes(q)));
   $("#cliSum").textContent=l.length?"Ranking por total pagado"+(T?" · USD al cambio de hoy":""):"";
-  $("#cliLista").innerHTML=l.length?l.map(c=>`<div class="row" data-ck="${esc(c.key)}"><div><b><span class="pos">${pos.get(c.key)}</span>${esc(c.nombre||"Sin nombre")}</b><small>${c.vis} visitas${c.vis?" · prom. "+fmt(c.totalV/c.vis):""}${c.nDeuda?`<span class="tag debt">Debe ${c.nDeuda} · ${fmt(c.deuda)}</span>`:""}</small></div><div class="amt">${fmt(c.total)}<small style="display:block;color:#a9d2ff">${c.usdTotal>0?fmtUsd(c.usdTotal)+" USD":""}</small></div></div>`).join(""):'<div class="empty">No hay clientes que mostrar</div>';
+  $("#cliLista").innerHTML=l.length?l.map(c=>`<div class="row" data-ck="${esc(c.key)}"><div><b><span class="pos">${pos.get(c.key)}</span>${esc(c.nombre||"Sin nombre")}</b><small>${c.vis} visitas${c.vis?" · prom. "+fmt(c.totalV/c.vis):""}${c.nDeuda?`<span class="tag debt">Debe ${c.nDeuda} · ${fmt(c.deuda)}</span>`:""}</small></div><div class="amt">${fmt(c.total)}<small style="display:block;color:var(--usd)">${c.usdTotal>0?fmtUsd(c.usdTotal)+" USD":""}</small></div></div>`).join(""):'<div class="empty">No hay clientes que mostrar</div>';
 }
 $("#cliLista").onclick=e=>{const r=e.target.closest(".row[data-ck]");if(r){const k=r.dataset.ck;later(()=>ficha(k))}};
-const filaCob=g=>`<div class="row" ${g.cob!=null?`data-k="${esc(g.k)}"`:'style="cursor:default"'}><div><b>${bonita(g.fecha)}</b><small>${esc((g.serv||"").replace(/^USD:\s*/,""))}${g.ns?`<span class="tag ${g.nsc?"":"debt"}">No vino${g.nsc?" · pagado":""}</span>`:""}</small></div><div class="amt"${esUsd(g)?' style="color:#a9d2ff"':""}>${g.cob!=null?(esUsd(g)?fmtUsd(g.con):fmt(g.con)):"—"}<small>${g.prop?`<span class="tag">+${fmt(g.prop)}</span>`:""}${g.desc?`<span class="tag">−${fmt(g.desc)}</span>`:""}</small></div></div>`;
+const filaCob=g=>`<div class="row" ${g.cob!=null?`data-k="${esc(g.k)}"`:'style="cursor:default"'}><div><b>${bonita(g.fecha)}</b><small>${esc((g.serv||"").replace(/^USD:\s*/,""))}${g.ns?`<span class="tag ${g.nsc?"":"debt"}">No vino${g.nsc?" · pagado":""}</span>`:""}</small></div><div class="amt"${esUsd(g)?' style="color:var(--usd)"':""}>${g.cob!=null?(esUsd(g)?fmtUsd(g.con):fmt(g.con)):"—"}<small>${g.prop?`<span class="tag">+${fmt(g.prop)}</span>`:""}${g.desc?`<span class="tag">−${fmt(g.desc)}</span>`:""}</small></div></div>`;
 function ficha(k){
   const c=S.cli.get(k);if(!c){toast("Cliente no encontrado");return}
   S.ekey=k;const nu=c.usdItems.length;
@@ -1058,6 +1122,7 @@ const esUsd=g=>g.moneda==="USD"||String(g.serv||"").startsWith("USD:");
 const fmtUsd=n=>"$"+(Math.round((+n||0)*100)/100).toLocaleString("en-US",{maximumFractionDigits:2});
 const nk=s=>String(s||"").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
 function tasa(){return S.tasa||0}
+function tasaTienda(){return tasa()?tasa()+20:0} // solo para la tienda
 async function cargarTasa(){
   try{
     const {data,error}=await sb.rpc("obtener_tasa");
@@ -1557,7 +1622,7 @@ async function cargarTienda(){
 function pintaProd(){
   const el=$("#tnLista");if(!el)return;
   if(!S.prods.length){el.innerHTML='<div class="empty">Aún no hay productos. Añade el primero</div>';return}
-  const T=tasa(),grupos=[...S.cats.map(c=>({id:c.id,nombre:c.nombre})),{id:null,nombre:"Sin categoría"}];
+  const T=tasaTienda(),grupos=[...S.cats.map(c=>({id:c.id,nombre:c.nombre})),{id:null,nombre:"Sin categoría"}];
   el.innerHTML=grupos.map(g=>{
     const l=S.prods.filter(p=>(p.categoria_id||null)===g.id);
     if(!l.length)return "";
@@ -1730,7 +1795,7 @@ async function deshacerEntrega(id){
 let CP={id:0,sub:0,dom:0,E:0,manual:false};
 function cobrarPedido(id){
   const p=S.peds.find(x=>x.id===id);if(!p)return;
-  const T=tasa(),t=totPed(p),E=T?Math.round(t.sub*T)+t.dom:0;
+  const T=tasaTienda(),t=totPed(p),E=T?Math.round(t.sub*T)+t.dom:0;
   CP={id,sub:t.sub,dom:t.dom,E,manual:false};
   abrir(`<div class="sh"><h3>Cobrar pedido #${id}</h3><button class="ico" onclick="cerrar()">&#10005;</button></div>
   <p style="color:var(--suave);margin:0 0 6px">${esc(p.nombre)}</p>
@@ -1745,19 +1810,19 @@ function cobrarPedido(id){
   cpDif();
 }
 function cpAuto(){
-  const T=tasa(),u=num($("#cpUsd").value);
+  const T=tasaTienda(),u=num($("#cpUsd").value);
   if(!CP.manual&&T&&CP.E>0)$("#cpCup").value=Math.max(Math.round(CP.E-u*T),0)||"";
   cpDif();
 }
 function cpDif(){
-  const u=num($("#cpUsd").value),q=num($("#cpCup").value),T=tasa();
+  const u=num($("#cpUsd").value),q=num($("#cpCup").value),T=tasaTienda();
   let t="";
   if((u>0||q>0)&&CP.E>0&&(T||!(u>0))){const d=Math.round(u*T+q-CP.E);t=d>0?"Propina: "+fmt(d)+" CUP":d<0?"Descuento: "+fmt(-d)+" CUP":"Exacto"}
   $("#cpDif").textContent=t;
 }
 async function guardarCobroPedido(){
   const p=S.peds.find(x=>x.id===CP.id);if(!p)return;
-  const u=num($("#cpUsd").value),q=num($("#cpCup").value),T=tasa(),E=CP.E;
+  const u=num($("#cpUsd").value),q=num($("#cpCup").value),T=tasaTienda(),E=CP.E;
   if(!(u>0||q>0))return toast("Escribe cuánto cobraste");
   if(u>0&&!T&&q>0)return toast("No hay tasa registrada para combinar monedas");
   const srv="Pedido #"+p.id+": "+itemsPed(p).map(i=>i.cantidad+"× "+i.nombre).join(", ");
