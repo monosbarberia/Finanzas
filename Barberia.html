@@ -622,7 +622,7 @@ label.l,.card small,.hlab,.duo small,.stats small{font-style:normal;font-size:.6
       <label class="l">Se repite</label><div class="chips" id="fFrec"></div>
       <label class="l">Hasta</label><input id="fFin" type="date" onchange="fjLimpia()">
       <div class="chips" id="fRap"><button type="button" class="chip" data-r="m0">Fin de mes</button><button type="button" class="chip" data-r="m1">1 mes</button><button type="button" class="chip" data-r="m3">3 meses</button></div>
-      <label class="l">Horas (cada servicio = 30 min; elige las horas seguidas)</label><div class="chips" id="fHoras"></div>
+      <label class="l">Horas (cada bloque = 30 min; puedes elegir varias aunque sea un solo servicio)</label><div class="chips" id="fHoras"></div><div class="sum" id="fHorasHint" style="margin-top:-6px"></div>
       <label class="l">Servicios</label><div class="chips" id="fSrv"></div>
       <div class="sum" id="fTot"></div>
       <label class="rem"><input type="checkbox" id="fPen"><span>Dejar pendiente para el calendario<small>Sin marcar, no pasan por el atajo "Reservas"</small></span></label>
@@ -1349,7 +1349,25 @@ function initFijos(){
   $("#fHoras").innerHTML=SLOTS.map(s=>`<button type="button" class="chip" data-s="${s}">${s}</button>`).join("");
   $("#fFrec").innerHTML=Object.entries(FR).map(([k,v])=>`<button type="button" class="chip${k===FJ.frec?" on":""}" data-f="${k}">${v}</button>`).join("");
   $("#fFrec").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;FJ.frec=b.dataset.f;$$("#fFrec .chip").forEach(x=>x.classList.toggle("on",x===b));fjLimpia()};
-  $("#fHoras").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;const s=b.dataset.s;FJ.horas.has(s)?FJ.horas.delete(s):FJ.horas.add(s);b.classList.toggle("on");fjLimpia()};
+  $("#fHoras").onclick=e=>{
+    const b=e.target.closest(".chip");if(!b)return;
+    const s=b.dataset.s;
+    FJ.horas.has(s)?FJ.horas.delete(s):FJ.horas.add(s);
+    b.classList.toggle("on");
+    // Pista: cuántos bloques y si son consecutivos
+    const hs=SLOTS.filter(x=>FJ.horas.has(x));
+    const hint=$("#fHorasHint");
+    if(hint){
+      if(!hs.length)hint.textContent="";
+      else{
+        const idxs=hs.map(x=>SLOTS.indexOf(x));
+        const consec=idxs.every((v,i)=>i===0||v===idxs[i-1]+1);
+        hint.textContent=hs.length+" bloque"+(hs.length>1?"s":"")+" · "+durTxt(hs.length)+(consec?"":" · ⚠ elige horas seguidas");
+        hint.style.color=consec?"":"var(--bad)";
+      }
+    }
+    fjLimpia();
+  };
   $("#fSrv").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;const s=b.dataset.s;FJ.serv.has(s)?FJ.serv.delete(s):FJ.serv.add(s);b.classList.toggle("on");fjTotal();fjLimpia()};
   $("#fRap").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;const i=$("#fIni").value||hoy(),r=b.dataset.r;
     $("#fFin").value=r==="m0"?finMes(i):addMonths(i,r==="m1"?1:3);fjLimpia()};
@@ -1367,7 +1385,10 @@ async function fjRevisar(){
   if(!nom)return toast("Escribe el nombre");
   if(!/^[0-9]{8}$/.test(tel))return toast("El teléfono debe tener 8 dígitos");
   if(!ini||!fin||fin<ini)return toast("Revisa las fechas");
-  if(!horas.length)return toast("Elige la hora");
+  if(!horas.length)return toast("Elige al menos una hora");
+  // Permitir varias horas aunque haya un solo servicio; deben ser consecutivas
+  const idxs=horas.map(x=>SLOTS.indexOf(x));
+  if(!idxs.every((v,i)=>i===0||v===idxs[i-1]+1))return toast("Elige horas seguidas (ej. 9:00 y 9:30)");
   if(!serv.length)return toast("Elige el servicio");
   const fechas=fechasFijas(ini,fin,FJ.frec);
   const {data,error}=await sb.from("turnos").select("fecha,turno,nombre").in("fecha",fechas).in("turno",horas);
@@ -2235,7 +2256,7 @@ function nAvisoDeuda(){
 function abrirNuevaCita(fecha,turno){
   fecha=fecha||S.calDia||hoy();
   turno=turno||"";
-  NC={sel:new Set(),fijo:false,frec:"s"};
+  NC={sel:new Set(),fijo:false,frec:"s",dur:1};
   abrir(`<div class="sh"><h3>Nueva cita</h3><button class="ico" onclick="cerrar()">✕</button></div>
     <input id="nNom" placeholder="Nombre del cliente" autocomplete="off" oninput="nAvisoDeuda()">
     <input id="nTel" type="tel" inputmode="numeric" maxlength="8" placeholder="Teléfono (8 dígitos)" oninput="nAvisoDeuda()">
@@ -2243,6 +2264,13 @@ function abrirNuevaCita(fecha,turno){
     <label class="l">Servicios</label>
     <div class="chips" id="nSrv"></div>
     <div class="dif" id="nTot" style="margin-bottom:8px"></div>
+    <label class="l">Duración (puedes poner más tiempo aunque sea un solo servicio)</label>
+    <div class="chips" id="nDur">
+      <button type="button" class="chip on" data-d="1">30 min</button>
+      <button type="button" class="chip" data-d="2">1 hora</button>
+      <button type="button" class="chip" data-d="3">1 h 30</button>
+      <button type="button" class="chip" data-d="4">2 horas</button>
+    </div>
     <label class="l">Fecha</label>
     <input id="nFec" type="date" value="${fecha}" min="${hoy()}" onchange="nCargaHoras()">
     <label class="l">Hora disponible</label>
@@ -2281,13 +2309,25 @@ function abrirNuevaCita(fecha,turno){
   pintaNSrv();
   if(!(S.precios&&S.precios.length)&&typeof precios==="function")precios().then(pintaNSrv).catch(()=>{});
 
+  $("#nDur").onclick=e=>{
+    const b=e.target.closest(".chip");if(!b)return;
+    NC.dur=+b.dataset.d||1;
+    $$("#nDur .chip").forEach(x=>x.classList.toggle("on",x===b));
+    nCargaHoras();
+  };
   $("#nSrv").onclick=e=>{
     const b=e.target.closest(".chip");if(!b)return;
     const s=b.dataset.s;
     NC.sel.has(s)?NC.sel.delete(s):NC.sel.add(s);
     b.classList.toggle("on");
     const t=[...$$("#nSrv .chip.on")].reduce((x,c)=>x+num(c.dataset.p),0);
-    $("#nTot").textContent=t?"Total: "+totTxt(t)+" · "+durTxt(NC.sel.size):"";
+    // Sugerir duración = nº de servicios, pero no forzar (el usuario puede subirla)
+    const sug=Math.max(1,NC.sel.size);
+    if(NC.dur<sug){
+      NC.dur=sug;
+      $$("#nDur .chip").forEach(x=>x.classList.toggle("on",+x.dataset.d===NC.dur));
+    }
+    $("#nTot").textContent=t?"Total: "+totTxt(t)+" · "+durTxt(NC.dur):"";
     nCargaHoras();
   };
 
@@ -2320,7 +2360,8 @@ function nCargaHoras(){
   const f=$("#nFec").value;
   if(!f){el.innerHTML='<span style="opacity:.6">Elige fecha</span>';return}
   const cur=$$("#nHoras .chip.on")[0];if(cur)NC.preTur=cur.dataset.s;
-  const n=Math.max(1,NC.sel.size),ocup=new Set(citasDeFecha(f).map(c=>c.turno));
+  // Duración independiente del nº de servicios (mín. 1 bloque de 30 min)
+  const n=Math.max(1,NC.dur||1),ocup=new Set(citasDeFecha(f).map(c=>c.turno));
   const libres=slotsDelDia().filter(s=>{const b=bloquesDesde(s,n);return b&&b.every(x=>!ocup.has(x))});
   if(!libres.length){el.innerHTML=`<span style="opacity:.6;color:var(--bad)">No hay horarios libres de ${durTxt(n)} este día</span>`;return}
   el.innerHTML=libres.map(s=>`<button type="button" class="chip${s===(NC.preTur||"")?" on":""}" data-s="${s}">${s}</button>`).join("");
@@ -2342,8 +2383,8 @@ async function guardarNuevaCita(){
     if(!confirm(`Este cliente debe ${clDeuda.nDeuda} turno${clDeuda.nDeuda>1?"s":""} (${fmt(clDeuda.deuda)}).\n\n¿Agendar igual?`))return;
   }
 
-  const bloques=bloquesDesde(turno,NC.sel.size);
-  if(!bloques)return toast("Ese horario no tiene tiempo suficiente");
+  const bloques=bloquesDesde(turno,Math.max(1,NC.dur||1));
+  if(!bloques)return toast("Ese horario no tiene tiempo suficiente para "+durTxt(Math.max(1,NC.dur||1)));
   const b=$("#nOk");b.disabled=true;b.textContent="Agendando...";
 
   // Cita fija (se repite)
