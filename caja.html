@@ -2256,7 +2256,8 @@ function nAvisoDeuda(){
 function abrirNuevaCita(fecha,turno){
   fecha=fecha||S.calDia||hoy();
   turno=turno||"";
-  NC={sel:new Set(),fijo:false,frec:"s",dur:1};
+  NC={sel:new Set(),fijo:false,frec:"s",horas:new Set()};
+  if(turno)NC.horas.add(turno);
   abrir(`<div class="sh"><h3>Nueva cita</h3><button class="ico" onclick="cerrar()">✕</button></div>
     <input id="nNom" placeholder="Nombre del cliente" autocomplete="off" oninput="nAvisoDeuda()">
     <input id="nTel" type="tel" inputmode="numeric" maxlength="8" placeholder="Teléfono (8 dígitos)" oninput="nAvisoDeuda()">
@@ -2264,17 +2265,11 @@ function abrirNuevaCita(fecha,turno){
     <label class="l">Servicios</label>
     <div class="chips" id="nSrv"></div>
     <div class="dif" id="nTot" style="margin-bottom:8px"></div>
-    <label class="l">Duración (puedes poner más tiempo aunque sea un solo servicio)</label>
-    <div class="chips" id="nDur">
-      <button type="button" class="chip on" data-d="1">30 min</button>
-      <button type="button" class="chip" data-d="2">1 hora</button>
-      <button type="button" class="chip" data-d="3">1 h 30</button>
-      <button type="button" class="chip" data-d="4">2 horas</button>
-    </div>
     <label class="l">Fecha</label>
     <input id="nFec" type="date" value="${fecha}" min="${hoy()}" onchange="nCargaHoras()">
-    <label class="l">Hora disponible</label>
+    <label class="l">Horas (elige uno o varios bloques seguidos · cada uno = 30 min)</label>
     <div class="chips" id="nHoras"><span style="opacity:.6;font-style:italic">Cargando...</span></div>
+    <div class="sum" id="nHorasHint" style="margin-top:-4px"></div>
     <label class="l" style="margin-top:10px">¿Cita fija?</label>
     <div class="seg" id="nFijoSeg">
       <button type="button" class="on" data-f="no">Solo una vez</button>
@@ -2309,26 +2304,12 @@ function abrirNuevaCita(fecha,turno){
   pintaNSrv();
   if(!(S.precios&&S.precios.length)&&typeof precios==="function")precios().then(pintaNSrv).catch(()=>{});
 
-  $("#nDur").onclick=e=>{
-    const b=e.target.closest(".chip");if(!b)return;
-    NC.dur=+b.dataset.d||1;
-    $$("#nDur .chip").forEach(x=>x.classList.toggle("on",x===b));
-    nCargaHoras();
-  };
   $("#nSrv").onclick=e=>{
     const b=e.target.closest(".chip");if(!b)return;
     const s=b.dataset.s;
     NC.sel.has(s)?NC.sel.delete(s):NC.sel.add(s);
     b.classList.toggle("on");
-    const t=[...$$("#nSrv .chip.on")].reduce((x,c)=>x+num(c.dataset.p),0);
-    // Sugerir duración = nº de servicios, pero no forzar (el usuario puede subirla)
-    const sug=Math.max(1,NC.sel.size);
-    if(NC.dur<sug){
-      NC.dur=sug;
-      $$("#nDur .chip").forEach(x=>x.classList.toggle("on",+x.dataset.d===NC.dur));
-    }
-    $("#nTot").textContent=t?"Total: "+totTxt(t)+" · "+durTxt(NC.dur):"";
-    nCargaHoras();
+    nActualizaTot();
   };
 
   // fijo toggle
@@ -2347,7 +2328,6 @@ function abrirNuevaCita(fecha,turno){
   };
 
   // preselect turno if provided after hours load
-  NC.preTur=turno;
   nCargaHoras();
 }
 const durTxt=n=>{const m=n*30,h=Math.floor(m/60),r=m%60;return (h?(h===1?"1 hora":h+" horas"):"")+(h&&r?" y ":"")+(r?r+" min":"")};
@@ -2355,36 +2335,64 @@ function bloquesDesde(s,n){
   const g=slotsDelDia().filter(x=>x.includes("AM")===s.includes("AM")),i=g.indexOf(s),r=g.slice(i,i+n);
   return i>=0&&r.length===n?r:null;
 }
+function nActualizaTot(){
+  const t=r2([...$$("#nSrv .chip.on")].reduce((x,c)=>x+num(c.dataset.p),0));
+  const n=NC.horas?NC.horas.size:0;
+  const el=$("#nTot");if(!el)return;
+  if(!t&&!n){el.textContent="";return}
+  el.textContent=(t?"Total: "+totTxt(t):"")+(t&&n?" · ":"")+(n?durTxt(n)+" reservados":"");
+}
+function nHorasHint(){
+  const hint=$("#nHorasHint");if(!hint)return;
+  const hs=slotsDelDia().filter(s=>NC.horas&&NC.horas.has(s));
+  if(!hs.length){hint.textContent="Toca uno o más bloques libres seguidos";hint.style.color="";return}
+  const idxs=hs.map(x=>slotsDelDia().indexOf(x));
+  const consec=idxs.every((v,i)=>i===0||v===idxs[i-1]+1);
+  hint.textContent=hs.length+" bloque"+(hs.length>1?"s":"")+" · "+durTxt(hs.length)+(consec?"":" · elige horas seguidas");
+  hint.style.color=consec?"":"var(--bad)";
+  nActualizaTot();
+}
 function nCargaHoras(){
   const el=$("#nHoras");if(!el)return;
   const f=$("#nFec").value;
-  if(!f){el.innerHTML='<span style="opacity:.6">Elige fecha</span>';return}
-  const cur=$$("#nHoras .chip.on")[0];if(cur)NC.preTur=cur.dataset.s;
-  // Duración independiente del nº de servicios (mín. 1 bloque de 30 min)
-  const n=Math.max(1,NC.dur||1),ocup=new Set(citasDeFecha(f).map(c=>c.turno));
-  const libres=slotsDelDia().filter(s=>{const b=bloquesDesde(s,n);return b&&b.every(x=>!ocup.has(x))});
-  if(!libres.length){el.innerHTML=`<span style="opacity:.6;color:var(--bad)">No hay horarios libres de ${durTxt(n)} este día</span>`;return}
-  el.innerHTML=libres.map(s=>`<button type="button" class="chip${s===(NC.preTur||"")?" on":""}" data-s="${s}">${s}</button>`).join("");
-  el.onclick=e=>{const b=e.target.closest(".chip");if(!b)return;$$("#nHoras .chip").forEach(x=>x.classList.remove("on"));b.classList.add("on")};
+  if(!f){el.innerHTML='<span style="opacity:.6">Elige fecha</span>';nHorasHint();return}
+  const ocup=new Set(citasDeFecha(f).map(c=>c.turno));
+  // Mantener solo las horas aún libres de las ya elegidas
+  if(NC.horas){
+    [...NC.horas].forEach(s=>{if(ocup.has(s))NC.horas.delete(s)});
+  }else NC.horas=new Set();
+  const libres=slotsDelDia().filter(s=>!ocup.has(s));
+  if(!libres.length){
+    el.innerHTML='<span style="opacity:.6;color:var(--bad)">No hay horarios libres este día</span>';
+    NC.horas=new Set();nHorasHint();return;
+  }
+  el.innerHTML=libres.map(s=>`<button type="button" class="chip${NC.horas.has(s)?" on":""}" data-s="${s}">${s}</button>`).join("");
+  el.onclick=e=>{
+    const b=e.target.closest(".chip");if(!b)return;
+    const s=b.dataset.s;
+    NC.horas.has(s)?NC.horas.delete(s):NC.horas.add(s);
+    b.classList.toggle("on");
+    nHorasHint();
+  };
+  nHorasHint();
 }
 async function guardarNuevaCita(){
   const nombre=$("#nNom").value.trim(),tel=$("#nTel").value.trim()||null;
   const fecha=$("#nFec").value;
-  const horaEl=$$("#nHoras .chip.on")[0];
-  const turno=horaEl?horaEl.dataset.s:"";
+  const bloques=slotsDelDia().filter(s=>NC.horas&&NC.horas.has(s));
   const serv=[...NC.sel].join(", ")||"Cita";
   const pre=r2([...$$("#nSrv .chip.on")].reduce((x,c)=>x+num(c.dataset.p),0));
   if(!nombre)return toast("Escribe el nombre");
-  if(!fecha||!turno)return toast("Elige fecha y hora disponible");
+  if(!fecha)return toast("Elige la fecha");
+  if(!bloques.length)return toast("Elige al menos una hora");
+  const idxs=bloques.map(x=>slotsDelDia().indexOf(x));
+  if(!idxs.every((v,i)=>i===0||v===idxs[i-1]+1))return toast("Elige horas seguidas (ej. 3:30 y 4:00)");
   if(!NC.sel.size)return toast("Elige al menos un servicio");
   // Aviso si el cliente tiene deuda por no-show
   const clDeuda=S.cli.get(keyCli(tel,nombre));
   if(clDeuda&&clDeuda.nDeuda){
     if(!confirm(`Este cliente debe ${clDeuda.nDeuda} turno${clDeuda.nDeuda>1?"s":""} (${fmt(clDeuda.deuda)}).\n\n¿Agendar igual?`))return;
   }
-
-  const bloques=bloquesDesde(turno,Math.max(1,NC.dur||1));
-  if(!bloques)return toast("Ese horario no tiene tiempo suficiente para "+durTxt(Math.max(1,NC.dur||1)));
   const b=$("#nOk");b.disabled=true;b.textContent="Agendando...";
 
   // Cita fija (se repite)
