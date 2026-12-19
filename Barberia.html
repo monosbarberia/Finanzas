@@ -1968,7 +1968,7 @@ function calDiaHTML(f){
       const cob=c.precio_cobrado!=null;
       let cls="pend", est="Pendiente";
       if(ns){cls="ns"; est="No-show";}
-      else if(cob){cls="cobrado"; est="Cobrado";}
+      else if(cob){cls="cobrado"; est=(+c.precio_cobrado===0)?"Regalado":"Cobrado";}
       h+=`<div class="cal-slot ${cls}" onclick="abrirCitaCal('${c.reserva_id||c.id}')">
         <div class="hora">${s}</div>
         <div class="info"><b>${esc(c.nombre)}</b><small>${esc(c.servicios||"")}</small></div>
@@ -2008,9 +2008,10 @@ function calSemHTML(lunesStr){
       }else{
         const ns=!!c.no_show,cob=c.precio_cobrado!=null;
         const col=ns?"var(--bad)":(cob?"#2ecc71":"var(--oro)");
+        const estLab=ns?"No-show":(cob?(+c.precio_cobrado===0?"Regalado":"Cobrado"):"Pendiente");
         h+=`<div onclick="abrirCitaCal('${c.reserva_id||c.id}')" style="${fila}">
           <div><b style="font-size:.95em">${esc(t)}</b> · ${esc(c.nombre)}<br><small style="color:var(--suave)">${esc(c.servicios||"")}</small></div>
-          ${tag(ns?"No-show":(cob?"Cobrado":"Pendiente"),col)}</div>`;
+          ${tag(estLab,col)}</div>`;
       }
     });
     h+=`</div>`;
@@ -2050,18 +2051,20 @@ function abrirCitaCal(id){
   const c=(S.rows||[]).find(r=>(r.reserva_id||r.id)==id || r.id==id);
   if(!c)return toast("No se encontró la cita");
   const cob=c.precio_cobrado!=null,ns=!!c.no_show,rid=c.reserva_id||c.id;
+  const cobTxt=cob?(c.precio_cobrado===0||c.precio_cobrado==="0"?' · <b style="color:var(--oro)">Regalado ($0)</b>':` · <b style="color:var(--oro)">${c.moneda==="USD"?fmtUsd(c.precio_cobrado)+" USD":fmt(c.precio_cobrado)}</b> cobrado`):"";
   abrir(`<div class="sh"><h3>${esc(c.nombre)}</h3><button class="ico" onclick="cerrar()">✕</button></div>
     <div class="frow"><span>Fecha</span><b>${fmtLargo(String(c.fecha).slice(0,10))}</b></div>
     <div class="frow"><span>Hora</span><b>${esc(c.turno||"—")}</b></div>
     <p style="margin:12px 0 4px;color:var(--suave)">${esc(c.servicios||"")}</p>
     <p style="margin:0 0 16px"><b>${esperadoTxt(c)}</b> esperado
-      ${cob?` · <b style="color:var(--oro)">${c.moneda==="USD"?fmtUsd(c.precio_cobrado)+" USD":fmt(c.precio_cobrado)}</b> cobrado`:""}
+      ${cobTxt}
       ${ns?' · <span style="color:var(--bad)">No-show</span>':""}
     </p>
-    ${!cob&&!ns?`<button class="btn" style="margin-bottom:12px" onclick="cerrar();cobrarCita('${rid}')">Cobrar</button>`:""}
+    ${!cob?`<button class="btn" style="margin-bottom:12px" onclick="cerrar();cobrarCita('${rid}')">${ns?"Cobrar (quitar no-show)":"Cobrar"}</button>`:""}
     <div class="grid2" style="margin:0">
       ${!cob&&!ns?`<button class="btn xs ghost" onclick="marcarNS('${rid}')">No-show</button>`:""}
-      <button class="btn xs danger" ${cob||ns?'style="grid-column:1/-1"':""} onclick="eliminarCita('${rid}')">Eliminar cita</button>
+      ${ns?`<button class="btn xs ghost" onclick="desmarcarNS('${rid}')">Quitar no-show</button>`:""}
+      <button class="btn xs danger" ${(!cob&&!ns)||ns?"":'style="grid-column:1/-1"'} onclick="eliminarCita('${rid}')">Eliminar cita</button>
     </div>`);
 }
 
@@ -2080,7 +2083,7 @@ function abrirCobrarDia(f){
   <div class="cal-nav"><button class="ico" onclick="abrirCobrarDia(addDays(S.cobDia,-1))">‹</button><div class="hlab">${d===hoy()?"Hoy · ":""}${fmtLargo(d)}</div><button class="ico" onclick="abrirCobrarDia(addDays(S.cobDia,1))">›</button></div>
   <div class="sum">${l.length?pend+" por cobrar de "+l.length:""}</div>
   ${l.map(c=>{const id=c.reserva_id||c.id,ok=c.precio_cobrado!=null,ns=!!c.no_show,go=ok||ns?`abrirCitaCal('${id}')`:`cobrarCita('${id}',true)`;
-    return `<div class="row" style="${ok||ns?"opacity:.55":""}" onclick="later(()=>${go})"><div><b>${esc(c.turno||"")} · ${esc(c.nombre)}</b><small>${esc(c.servicios||"")}</small></div><div class="amt">${ns?'<span class="tag debt">No vino</span>':ok?"✓ Cobrado":esperadoTxt(c).split(" (")[0]}</div></div>`}).join("")||'<div class="empty">No hay citas este día</div>'}
+    return `<div class="row" style="${ok||ns?"opacity:.55":""}" onclick="later(()=>${go})"><div><b>${esc(c.turno||"")} · ${esc(c.nombre)}</b><small>${esc(c.servicios||"")}</small></div><div class="amt">${ns?'<span class="tag debt">No vino</span>':ok?(+c.precio_cobrado===0?"✓ Regalado":"✓ Cobrado"):esperadoTxt(c).split(" (")[0]}</div></div>`}).join("")||'<div class="empty">No hay citas este día</div>'}
   <button class="btn sm ghost" style="margin-top:14px" onclick="later(abrirIngreso)">+ Cobro sin cita</button>`);
 }
 let CB={eUsd:0,eCup:0,manual:false};
@@ -2144,6 +2147,8 @@ function diffCob(){
   if(u>0||q>0){
     if(e>0&&(T||!(u>0))){const d=Math.round(u*T+q-e);t=d>0?"Propina: "+fmt(d)+" CUP":d<0?"Descuento: "+fmt(-d)+" CUP":"Exacto"}
     else if(u>0&&!T)t="Sin tasa registrada: no se puede comparar";
+  }else if(e>0){
+    t="Regalo: se registrará como cobrado $0 (no suma al ingreso)";
   }
   $("#cobDif").textContent=t;
 }
@@ -2151,7 +2156,8 @@ async function guardarCobro(id){
   const c=(S.rows||[]).find(r=>(r.reserva_id||r.id)==id || r.id==id);
   if(!c)return;
   const u=num($("#cobUsd").value),q=num($("#cobCup").value),T=tasa(),e=espCup();
-  if(!(u>0||q>0))return toast("Escribe cuánto cobraste");
+  // 0 o vacío = regalo del corte (se registra como cobrado con $0)
+  if(u<0||q<0)return toast("El monto no puede ser negativo");
   if(CB.srv&&!CB.srv.size)return toast("Elige qué se hizo");
   if(u>0&&!T&&(q>0||CB.eUsd===0))return toast("No hay tasa registrada para combinar monedas");
   const expUsd=CB.eUsd>0?CB.eUsd:(T?CB.eCup/T:u);
@@ -2159,15 +2165,20 @@ async function guardarCobro(id){
   const b=$("#cobOk");b.disabled=true;b.textContent="Guardando...";
   const fin=()=>{b.disabled=false;b.textContent="Confirmar cobro"};
   let extraRid=null,patch;
-  if(u>0&&!(q>0)){
+  const esRegalo=!(u>0)&&!(q>0);
+  if(esRegalo){
+    // Regalo: cobrado 0, descuento = esperado (no suma al ingreso del día)
+    const esp=e>0?e:0;
+    patch={moneda:"CUP",precio_cobrado:0,precio_esperado:esp,propina:0,descuento:esp,no_show:false,no_show_cobrado:false};
+  }else if(u>0&&!(q>0)){
     const esp=r2(expUsd);
-    patch={moneda:"USD",precio_cobrado:u,precio_esperado:esp,...dif(esp,u),no_show:false};
+    patch={moneda:"USD",precio_cobrado:u,precio_esperado:esp,...dif(esp,u),no_show:false,no_show_cobrado:false};
   }else if(!(u>0)){
     const esp=e>0?e:q;
-    patch={moneda:"CUP",precio_cobrado:q,precio_esperado:esp,...dif(esp,q),no_show:false};
+    patch={moneda:"CUP",precio_cobrado:q,precio_esperado:esp,...dif(esp,q),no_show:false,no_show_cobrado:false};
   }else{
     const part=r2(Math.min(u,expUsd)),rem=Math.max(e-Math.round(part*T),0);
-    patch={moneda:"USD",precio_cobrado:u,precio_esperado:part,propina:r2(u-part),descuento:0,no_show:false};
+    patch={moneda:"USD",precio_cobrado:u,precio_esperado:part,propina:r2(u-part),descuento:0,no_show:false,no_show_cobrado:false};
     extraRid=crypto.randomUUID();
     const ins=await sb.from("turnos").insert([{fecha:String(c.fecha).slice(0,10),turno:turnoExtra(),estado:"ocupado",nombre:c.nombre,telefono:c.telefono||null,reserva_id:extraRid,reserva_origen:c.reserva_id||null,notificado:true,moneda:"CUP",servicios:"Complemento CUP: "+(CB.srv?[...CB.srv].join(", "):(c.servicios||"")),total:Math.round(q),precio_esperado:rem,precio_cobrado:q,...dif(rem,q),no_show:false,cancelado:false}]);
     if(ins.error){fin();return toast((ins.error.message||"").includes("LIMITE_SEMANAL")?"Ese teléfono ya tiene 3 citas esta semana":"No se pudo guardar el cobro en CUP")}
@@ -2176,7 +2187,8 @@ async function guardarCobro(id){
   const upd=c.reserva_id?await sb.from("turnos").update(patch).eq("reserva_id",c.reserva_id):await sb.from("turnos").update(patch).eq("id",c.id);
   if(upd.error){if(extraRid)await sb.from("turnos").delete().eq("reserva_id",extraRid);fin();return toast("Error: "+upd.error.message)}
   const vuelve=CB.vuelve;
-  toast(extraRid?"Cobrado en USD y CUP":"Cobrado");cerrar();await recargar();if(vuelve)abrirCobrarDia();
+  toast(esRegalo?"Registrado como regalo ($0)":(extraRid?"Cobrado en USD y CUP":"Cobrado"));
+  cerrar();await recargar();if(vuelve)abrirCobrarDia();
 }
 async function marcarNS(id){
   if(!confirm("¿Marcar como no-show?"))return;
@@ -2188,6 +2200,16 @@ async function marcarNS(id){
   if(err)return toast("Error: "+err.message);
   toast("Marcado no-show");cerrar();recargar();
 }
+async function desmarcarNS(id){
+  if(!confirm("¿Quitar el no-show?\nLa cita vuelve a pendiente de cobro."))return;
+  const c=(S.rows||[]).find(r=>(r.reserva_id||r.id)==id || r.id==id);
+  const q=sb.from("turnos").update({no_show:false,no_show_cobrado:false});
+  let err;
+  if(c&&c.reserva_id)err=(await q.eq("reserva_id",c.reserva_id)).error;
+  else err=(await q.eq("id",id)).error;
+  if(err)return toast("Error: "+err.message);
+  toast("No-show quitado");cerrar();recargar();
+}
 async function eliminarCita(id){
   if(!confirm("¿Eliminar esta cita? No se puede deshacer."))return;
   const c=(S.rows||[]).find(r=>(r.reserva_id||r.id)==id || r.id==id);
@@ -2198,13 +2220,26 @@ async function eliminarCita(id){
   toast("Cita eliminada");cerrar();recargar();
 }
 
+function avisoDeudaCliente(nom,tel){
+  const k=keyCli(tel,nom);
+  const cl=S.cli.get(k);
+  if(!cl||!cl.nDeuda)return "";
+  return `<div class="alert" style="text-align:left;margin:0 0 12px">Este cliente debe ${cl.nDeuda} turno${cl.nDeuda>1?"s":""} por no asistir: <b>${fmt(cl.deuda)}</b><br><button type="button" class="chip" style="margin-top:8px" data-ck="${esc(cl.key)}" onclick="const k=this.dataset.ck;later(()=>ficha(k))">Ver y cobrar deuda</button></div>`;
+}
+function nAvisoDeuda(){
+  const el=$("#nDeuda");if(!el)return;
+  const nom=($("#nNom")&&$("#nNom").value||"").trim();
+  const tel=($("#nTel")&&$("#nTel").value||"").trim();
+  el.innerHTML=avisoDeudaCliente(nom,tel);
+}
 function abrirNuevaCita(fecha,turno){
   fecha=fecha||S.calDia||hoy();
   turno=turno||"";
   NC={sel:new Set(),fijo:false,frec:"s"};
   abrir(`<div class="sh"><h3>Nueva cita</h3><button class="ico" onclick="cerrar()">✕</button></div>
-    <input id="nNom" placeholder="Nombre del cliente" autocomplete="off">
-    <input id="nTel" type="tel" inputmode="numeric" maxlength="8" placeholder="Teléfono (8 dígitos)">
+    <input id="nNom" placeholder="Nombre del cliente" autocomplete="off" oninput="nAvisoDeuda()">
+    <input id="nTel" type="tel" inputmode="numeric" maxlength="8" placeholder="Teléfono (8 dígitos)" oninput="nAvisoDeuda()">
+    <div id="nDeuda"></div>
     <label class="l">Servicios</label>
     <div class="chips" id="nSrv"></div>
     <div class="dif" id="nTot" style="margin-bottom:8px"></div>
@@ -2232,6 +2267,13 @@ function abrirNuevaCita(fecha,turno){
 
   // servicios
   bindCliente("nNom","nTel");
+  // Al elegir sugerencia de cliente, refrescar aviso de deuda
+  const nBox=$("#nNom")&&$("#nNom").nextElementSibling;
+  if(nBox&&nBox.classList.contains("sug")&&!nBox._deuda){
+    nBox._deuda=true;
+    nBox.addEventListener("click",()=>setTimeout(nAvisoDeuda,0));
+  }
+  nAvisoDeuda();
   const pintaNSrv=()=>{
     const el=$("#nSrv");if(!el)return;
     el.innerHTML=(S.precios||[]).filter(p=>+p.precio_usd>0).map(p=>`<button type="button" class="chip" data-s="${esc(p.servicio)}" data-p="${p.precio_usd}">${esc(p.servicio)} ${fmtUsd(p.precio_usd)} USD</button>`).join("")||'<span style="opacity:.6">Sin servicios cargados</span>';
@@ -2294,6 +2336,11 @@ async function guardarNuevaCita(){
   if(!nombre)return toast("Escribe el nombre");
   if(!fecha||!turno)return toast("Elige fecha y hora disponible");
   if(!NC.sel.size)return toast("Elige al menos un servicio");
+  // Aviso si el cliente tiene deuda por no-show
+  const clDeuda=S.cli.get(keyCli(tel,nombre));
+  if(clDeuda&&clDeuda.nDeuda){
+    if(!confirm(`Este cliente debe ${clDeuda.nDeuda} turno${clDeuda.nDeuda>1?"s":""} (${fmt(clDeuda.deuda)}).\n\n¿Agendar igual?`))return;
+  }
 
   const bloques=bloquesDesde(turno,NC.sel.size);
   if(!bloques)return toast("Ese horario no tiene tiempo suficiente");
