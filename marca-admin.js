@@ -159,3 +159,35 @@ mkPinta=function(){
   _mkPinta();
   if(MK.logo&&MK.msg){const e=document.getElementById("mkLogoI");if(e)e.textContent+=" · "+MK.msg}
 };
+/* ---------- QUITAR FONDO (incluye huecos interiores) ---------- */
+function quitarFondo(c){
+  const w=c.width,h=c.height,ctx=c.getContext("2d"),im=ctx.getImageData(0,0,w,h),d=im.data;
+  const transp=[[0,0],[w-1,0],[0,h-1],[w-1,h-1]].some(([x,y])=>d[(y*w+x)*4+3]<250);
+  let R=255,G=255,B=255;
+  if(!transp){
+    const borde=[];
+    for(let x=0;x<w;x++){borde.push(x);borde.push((h-1)*w+x)}
+    for(let y=1;y<h-1;y++){borde.push(y*w);borde.push(y*w+w-1)}
+    const bins=new Map();
+    borde.forEach(i=>{const o=i*4,k=((d[o]>>4)<<8)|((d[o+1]>>4)<<4)|(d[o+2]>>4);
+      const b=bins.get(k)||{n:0,r:0,g:0,b:0};b.n++;b.r+=d[o];b.g+=d[o+1];b.b+=d[o+2];bins.set(k,b)});
+    let top=null;bins.forEach(b=>{if(!top||b.n>top.n)top=b});
+    R=top.r/top.n;G=top.g/top.n;B=top.b/top.n;
+    const liso=borde.filter(i=>{const o=i*4,a=d[o]-R,b=d[o+1]-G,e=d[o+2]-B;return Math.sqrt(a*a+b*b+e*e)<=40}).length;
+    if(liso<borde.length*.6)return "el fondo no es liso, no se quitó";
+  }
+  const T1=40,T2=95,cl=v=>Math.max(0,Math.min(255,v));
+  let quitados=0;
+  for(let i=0;i<w*h;i++){
+    const o=i*4;if(d[o+3]===0)continue;
+    const dr=d[o]-R,dg=d[o+1]-G,db=d[o+2]-B,dist=Math.sqrt(dr*dr+dg*dg+db*db);
+    if(dist>=T2)continue;
+    const a=Math.max(0,(dist-T1)/(T2-T1));
+    quitados++;
+    if(a<.04){d[o+3]=0;continue}
+    d[o]=cl((d[o]-R*(1-a))/a);d[o+1]=cl((d[o+1]-G*(1-a))/a);d[o+2]=cl((d[o+2]-B*(1-a))/a);
+    d[o+3]=Math.min(d[o+3],Math.round(a*255));
+  }
+  ctx.putImageData(im,0,0);
+  return quitados?"fondo y huecos quitados":"no se detectó fondo";
+}
