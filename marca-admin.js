@@ -94,3 +94,68 @@ abrirMarca=async function(){
   const ok=document.getElementById("mkOk");if(!ok)return;
   ok.insertAdjacentHTML("beforebegin",`<div class="grid2" style="margin:0 0 14px"><button class="btn xs ghost" onclick="mkRestaurar('logo')">Quitar logo</button><button class="btn xs ghost" onclick="mkRestaurar('favicon')">Quitar favicon</button></div>`);
 };
+/* ---------- QUITAR FONDO LISO DEL LOGO ---------- */
+function quitarFondo(c){
+  const w=c.width,h=c.height,ctx=c.getContext("2d"),im=ctx.getImageData(0,0,w,h),d=im.data;
+  for(const [x,y] of [[0,0],[w-1,0],[0,h-1],[w-1,h-1]])if(d[(y*w+x)*4+3]<250)return "ya tenía fondo transparente";
+  const borde=[];
+  for(let x=0;x<w;x++){borde.push(x);borde.push((h-1)*w+x)}
+  for(let y=1;y<h-1;y++){borde.push(y*w);borde.push(y*w+w-1)}
+  // color de fondo = el más común en el borde
+  const bins=new Map();
+  borde.forEach(i=>{const o=i*4,k=((d[o]>>4)<<8)|((d[o+1]>>4)<<4)|(d[o+2]>>4);
+    const b=bins.get(k)||{n:0,r:0,g:0,b:0};b.n++;b.r+=d[o];b.g+=d[o+1];b.b+=d[o+2];bins.set(k,b)});
+  let top=null;bins.forEach(b=>{if(!top||b.n>top.n)top=b});
+  const R=top.r/top.n,G=top.g/top.n,B=top.b/top.n,T1=40,T2=95;
+  const dist=i=>{const o=i*4,a=d[o]-R,b=d[o+1]-G,e=d[o+2]-B;return Math.sqrt(a*a+b*b+e*e)};
+  if(borde.filter(i=>dist(i)<=T1).length<borde.length*.6)return "el fondo no es liso, no se quitó";
+  // relleno desde los bordes: solo se borra el fondo conectado al exterior
+  const rem=new Uint8Array(w*h),q=new Int32Array(w*h);let qs=0,qe=0;
+  borde.forEach(i=>{if(!rem[i]&&dist(i)<=T1){rem[i]=1;q[qe++]=i}});
+  while(qs<qe){
+    const i=q[qs++],x=i%w,y=(i/w)|0;
+    if(x>0&&!rem[i-1]&&dist(i-1)<=T1){rem[i-1]=1;q[qe++]=i-1}
+    if(x<w-1&&!rem[i+1]&&dist(i+1)<=T1){rem[i+1]=1;q[qe++]=i+1}
+    if(y>0&&!rem[i-w]&&dist(i-w)<=T1){rem[i-w]=1;q[qe++]=i-w}
+    if(y<h-1&&!rem[i+w]&&dist(i+w)<=T1){rem[i+w]=1;q[qe++]=i+w}
+  }
+  if(qe<w*h*.02)return "no se detectó fondo";
+  // borde suave: los píxeles pegados al fondo quedan semitransparentes y sin halo
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const i=y*w+x,o=i*4;
+    if(rem[i]){d[o+3]=0;continue}
+    const cerca=(x>0&&rem[i-1])||(x<w-1&&rem[i+1])||(y>0&&rem[i-w])||(y<h-1&&rem[i+w]);
+    if(!cerca)continue;
+    const a=Math.min(1,Math.max(0,(dist(i)-T1)/(T2-T1)));
+    if(a>=1)continue;
+    if(a<.04){d[o+3]=0;continue}
+    d[o]=Math.max(0,Math.min(255,(d[o]-R*(1-a))/a));
+    d[o+1]=Math.max(0,Math.min(255,(d[o+1]-G*(1-a))/a));
+    d[o+2]=Math.max(0,Math.min(255,(d[o+2]-B*(1-a))/a));
+    d[o+3]=Math.round(a*255);
+  }
+  ctx.putImageData(im,0,0);
+  return "fondo quitado";
+}
+async function comprimirLogo(f){
+  const img=await cargaImg(f),MAX=40*1024,w0=Math.min(img.width,520),h0=Math.round(img.height*w0/img.width);
+  const base=document.createElement("canvas");base.width=w0;base.height=h0;
+  base.getContext("2d").drawImage(img,0,0,w0,h0);
+  MK.msg=quitarFondo(base);
+  let w=w0,best=null;
+  while(w>=140){
+    const h=Math.round(h0*w/w0),c=document.createElement("canvas");
+    c.width=w;c.height=h;c.getContext("2d").drawImage(base,0,0,w,h);
+    for(const q of [.88,.78,.68]){
+      const b=await toBlob(c,"image/webp",q);if(!b)continue;best=b;
+      if(b.size<=MAX)return b;if(b.type!=="image/webp")break;
+    }
+    w=Math.round(w*.85);
+  }
+  return best;
+}
+const _mkPinta=mkPinta;
+mkPinta=function(){
+  _mkPinta();
+  if(MK.logo&&MK.msg){const e=document.getElementById("mkLogoI");if(e)e.textContent+=" · "+MK.msg}
+};
