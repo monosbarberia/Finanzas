@@ -79,3 +79,18 @@ async function guardarMarca(){
     b.disabled=false;b.textContent="Guardar y publicar";toast("No se pudo guardar");
   }
 }
+async function mkRestaurar(col){
+  if(!confirm("¿Volver a "+(col==="logo"?"el logo":"el favicon")+" original de GitHub?"))return;
+  const old=MK.a[col];
+  const r=await sb.from("ajustes_web").update({[col]:null,v:Date.now()}).eq("id",1).select("id");
+  if(r.error||!(r.data||[]).length)return toast("No se pudo restaurar");
+  if(old)sb.storage.from("marca").remove([old]).catch(()=>{});
+  MK.a[col]=null;MK[col==="logo"?"logo":"fav"]=null;mkPinta();
+  toast("Restaurado el original de GitHub");
+}
+const _abrirMarca=abrirMarca;
+abrirMarca=async function(){
+  await _abrirMarca();
+  const ok=document.getElementById("mkOk");if(!ok)return;
+  ok.insertAdjacentHTML("beforebegin",`<div class="grid2" style="margin:0 0 14px"><button class="btn xs ghost" onclick="mkRestaurar('logo')">Quitar logo</button><button class="btn xs ghost" onclick="mkRestaurar('favicon')">Quitar favicon</button></div>`);
+};
