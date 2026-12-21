@@ -467,6 +467,13 @@ label.l,.card small,.hlab,.duo small,.stats small{font-style:normal;font-size:.6
 .row small,.inf small,.cal-slot .info small,.sum,.note,.dif,.subs{font-size:.73rem;font-style:normal}
 .cal-slot .hora,.amt{font-size:.92rem}
 .tabs button{font-size:.66rem;font-weight:500}.tabs button.on{font-weight:700}
+.nsec{font-weight:700;font-size:.85rem;color:#14301f;border-top:1px solid var(--line);padding-top:12px;margin:8px 0 10px}
+.cal-cell.nd{color:#111a2b;font-family:inherit;padding:0}
+.cal-cell.nd.sel{background:var(--oro-grad);font-weight:700}
+.cal-cell.nd.act{box-shadow:0 0 0 2px #14301f}
+.cal-cell.nd:disabled{opacity:.3}
+.nver{flex:1;background:none;border:0;text-align:left;padding:8px 0;color:#111a2b;font-size:.85rem}
+.npie{position:sticky;bottom:-24px;background:#fcfaf4;padding:10px 0;margin-top:12px;z-index:5}
 </style>
 </head>
 <body>
@@ -2254,24 +2261,28 @@ function nAvisoDeuda(){
 function abrirNuevaCita(fecha,turno){
   fecha=fecha||S.calDia||hoy();
   turno=turno||"";
-  NC={sel:new Set(),fijo:false,frec:"s",horas:new Set()};
+  NC={sel:new Set(),modo:"una",citas:new Map(),dia:null,mes:fecha.slice(0,7)+"-01",ult:[],fijo:false,frec:"s",horas:new Set()};
   if(turno)NC.horas.add(turno);
   abrir(`<div class="sh"><h3>Nueva cita</h3><button class="ico" onclick="cerrar()">✕</button></div>
+    <div class="nsec">1 · Cliente</div>
     <input id="nNom" placeholder="Nombre del cliente" autocomplete="off" oninput="nAvisoDeuda()">
     <input id="nTel" type="tel" inputmode="numeric" maxlength="8" placeholder="Teléfono (8 dígitos)" oninput="nAvisoDeuda()">
     <div id="nDeuda"></div>
-    <label class="l">Servicios</label>
+    <div class="nsec">2 · Servicios</div>
     <div class="chips" id="nSrv"></div>
     <div class="dif" id="nTot" style="margin-bottom:8px"></div>
+    <div class="nsec">3 · Cuándo</div>
+    <div class="seg" id="nFijoSeg">
+      <button type="button" class="on" data-f="una">Una fecha</button>
+      <button type="button" data-f="varias">Varias fechas</button>
+      <button type="button" data-f="fija">Fija</button>
+    </div>
+    <div id="nUna">
     <label class="l">Fecha</label>
     <input id="nFec" type="date" value="${fecha}" min="${hoy()}" onchange="nCargaHoras()">
     <label class="l">Horas (elige uno o varios bloques seguidos · cada uno = 30 min)</label>
     <div class="chips" id="nHoras"><span style="opacity:.6;font-style:italic">Cargando...</span></div>
     <div class="sum" id="nHorasHint" style="margin-top:-4px"></div>
-    <label class="l" style="margin-top:10px">¿Cita fija?</label>
-    <div class="seg" id="nFijoSeg">
-      <button type="button" class="on" data-f="no">Solo una vez</button>
-      <button type="button" data-f="si">Fija (se repite)</button>
     </div>
     <div id="nFijoBox" hidden>
       <label class="l">Se repite</label>
@@ -2284,7 +2295,13 @@ function abrirNuevaCita(fecha,turno){
         <button type="button" class="chip" data-r="m3">3 meses</button>
       </div>
     </div>
-    <button class="btn" style="margin-top:12px" id="nOk" onclick="guardarNuevaCita()">Agendar</button>`);
+    <div id="nVar" hidden>
+      <div class="sum">Toca un día y elige su hora. Los siguientes toman la misma hora si está libre.</div>
+      <div id="nMes"></div>
+      <div id="nDiaHoras"></div>
+      <div id="nLista"></div>
+    </div>
+    <div class="npie"><button class="btn" style="margin:0" id="nOk" onclick="guardarNuevaCita()">Agendar</button></div>`);
 
   // servicios
   bindCliente("nNom","nTel");
@@ -2310,12 +2327,18 @@ function abrirNuevaCita(fecha,turno){
     nActualizaTot();
   };
 
-  // fijo toggle
+  // una fecha / varias / fija
   $("#nFijoSeg").onclick=e=>{
     const b=e.target.closest("button");if(!b)return;
     $$("#nFijoSeg button").forEach(x=>x.classList.toggle("on",x===b));
-    NC.fijo=b.dataset.f==="si";
+    NC.modo=b.dataset.f;NC.fijo=NC.modo==="fija";
+    $("#nUna").hidden=NC.modo==="varias";
+    $("#nVar").hidden=NC.modo!=="varias";
     $("#nFijoBox").hidden=!NC.fijo;
+    // lo ya elegido en "Una fecha" pasa a la lista
+    const f=$("#nFec").value;
+    if(NC.modo==="varias"&&!NC.citas.size&&NC.horas.size&&f){NC.citas.set(f,new Set(NC.horas));NC.dia=f;NC.ult=[...NC.horas]}
+    vPinta();
   };
   $("#nFrec").innerHTML=Object.entries(FR||{s:"Cada semana",q:"Cada 2 semanas",c:"Cada 4 semanas",m:"Una vez al mes"}).map(([k,v])=>`<button type="button" class="chip${k==="s"?" on":""}" data-f="${k}">${v}</button>`).join("");
   $("#nFrec").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;NC.frec=b.dataset.f;$$("#nFrec .chip").forEach(x=>x.classList.toggle("on",x===b))};
@@ -2374,6 +2397,70 @@ function nCargaHoras(){
   };
   nHorasHint();
 }
+/* ---------- VARIAS FECHAS (mismo cliente) ---------- */
+const ordenH=set=>slotsDelDia().filter(s=>set.has(s));
+const seguidas=hs=>hs.every((h,i)=>!i||slotsDelDia().indexOf(h)===slotsDelDia().indexOf(hs[i-1])+1);
+const libresDe=f=>{const o=new Set(citasDeFecha(f).map(c=>c.turno));return slotsDelDia().filter(s=>!o.has(s))};
+function vPinta(){
+  const boton=$("#nOk");if(!boton)return;
+  const n=NC.modo==="varias"?NC.citas.size:0;
+  boton.textContent=n?`Agendar ${n} cita${n>1?"s":""}`:"Agendar";
+  if(NC.modo!=="varias")return;
+  const ini=NC.mes,fin=finMes(ini),hueco=(new Date(ini+"T12:00:00").getDay()+6)%7;
+  let h=`<div class="cal-nav"><button type="button" class="ico" data-m="-1">‹</button><div class="hlab">${MESES[+ini.slice(5,7)-1]} ${ini.slice(0,4)}</div><button type="button" class="ico" data-m="1">›</button></div>
+  <div class="cal-day-head">${["L","M","M","J","V","S","D"].map(d=>`<span>${d}</span>`).join("")}</div><div class="cal-days">`+"<span></span>".repeat(hueco);
+  for(let f=ini;f<=fin;f=addDays(f,1)){
+    const no=f<hoy()||new Date(f+"T12:00:00").getDay()===0||(!NC.citas.has(f)&&!libresDe(f).length);
+    h+=`<button type="button" class="cal-cell nd${NC.citas.has(f)?" sel":""}${NC.dia===f?" act":""}" data-d="${f}" ${no?"disabled":""}>${+f.slice(8)}</button>`;
+  }
+  $("#nMes").innerHTML=h+"</div>";
+  const d=NC.dia;
+  $("#nDiaHoras").innerHTML=d&&NC.citas.has(d)?`<label class="l" style="margin-top:12px">Hora del ${bonita(d)}</label><div class="chips">${libresDe(d).map(s=>`<button type="button" class="chip${NC.citas.get(d).has(s)?" on":""}" data-h="${s}">${s}</button>`).join("")}</div>`:"";
+  $("#nLista").innerHTML=[...NC.citas.keys()].sort().map(f=>{
+    const hs=ordenH(NC.citas.get(f));
+    return `<div class="frow"><button type="button" class="nver" data-v="${f}"><b>${bonita(f)}</b> · ${hs.length?hs.join(" + "):'<span style="color:var(--bad)">falta la hora</span>'}</button><button type="button" class="ico" data-x="${f}" aria-label="Quitar">✕</button></div>`}).join("");
+  $("#nVar").onclick=vClic;
+}
+function vClic(e){
+  const b=e.target.closest("button");if(!b||b.disabled)return;
+  const x=b.dataset;
+  if(x.m)NC.mes=addMonths(NC.mes,+x.m);
+  else if(x.d){
+    if(!NC.citas.has(x.d))NC.citas.set(x.d,new Set(NC.ult.filter(s=>libresDe(x.d).includes(s))));
+    NC.dia=x.d;
+  }else if(x.h){
+    const set=NC.citas.get(NC.dia);
+    set.has(x.h)?set.delete(x.h):set.add(x.h);
+    NC.ult=[...set];
+  }else if(x.v){NC.dia=x.v;NC.mes=x.v.slice(0,7)+"-01"}
+  else if(x.x){NC.citas.delete(x.x);if(NC.dia===x.x)NC.dia=null}
+  vPinta();
+}
+async function guardarVarias(nombre,tel,serv,pre){
+  const lista=[...NC.citas.keys()].sort().map(f=>[f,ordenH(NC.citas.get(f))]);
+  if(!lista.length)return toast("Elige al menos un día");
+  for(const [f,hs] of lista){
+    if(!hs.length)return toast("Falta la hora del "+bonita(f));
+    if(!seguidas(hs))return toast("Horas no seguidas el "+bonita(f));
+  }
+  const cl=S.cli.get(keyCli(tel,nombre));
+  if(cl&&cl.nDeuda&&!confirm(`Este cliente debe ${cl.nDeuda} turno(s): ${fmt(cl.deuda)}.\n\n¿Agendar igual?`))return;
+  const b=$("#nOk");b.disabled=true;b.textContent="Agendando...";
+  const mal=[];let ok=0;
+  for(const [f,hs] of lista){
+    const rid=crypto.randomUUID();
+    const {error}=await sb.from("turnos").insert(hs.map(t=>({fecha:f,turno:t,estado:"ocupado",nombre,telefono:tel,reserva_id:rid,
+      notificado:false,servicios:serv,total:0,total_usd:pre,precio_cobrado:null,propina:0,descuento:0,no_show:false,cancelado:false})));
+    if(!error){ok++;NC.citas.delete(f);continue}
+    mal.push(bonita(f)+": "+((error.message||"").includes("LIMITE_SEMANAL")?"límite de 3 citas por semana":error.code==="23505"?"horario ocupado":error.message));
+  }
+  await recargar();
+  b.disabled=false;
+  if(!mal.length){toast(ok+" citas agendadas");return cerrar()}
+  vPinta();
+  alert(`Agendadas: ${ok}\nNo se pudieron:\n${mal.join("\n")}`);
+}
+
 async function guardarNuevaCita(){
   const nombre=$("#nNom").value.trim(),tel=$("#nTel").value.trim()||null;
   const fecha=$("#nFec").value;
@@ -2381,6 +2468,11 @@ async function guardarNuevaCita(){
   const serv=[...NC.sel].join(", ")||"Cita";
   const pre=r2([...$$("#nSrv .chip.on")].reduce((x,c)=>x+num(c.dataset.p),0));
   if(!nombre)return toast("Escribe el nombre");
+  if(NC.modo==="varias"){
+    if(tel&&!/^[0-9]{8}$/.test(tel))return toast("El teléfono debe tener 8 dígitos");
+    if(!NC.sel.size)return toast("Elige al menos un servicio");
+    return guardarVarias(nombre,tel,serv,pre);
+  }
   if(!fecha)return toast("Elige la fecha");
   if(!bloques.length)return toast("Elige al menos una hora");
   const idxs=bloques.map(x=>slotsDelDia().indexOf(x));
