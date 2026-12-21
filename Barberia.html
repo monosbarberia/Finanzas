@@ -539,7 +539,6 @@ label.l,.card small,.hlab,.duo small,.stats small{font-style:normal;font-size:.6
           <button class="ico" onclick="calMover(1)">›</button>
         </div>
         <div id="calBody"></div>
-        <button class="btn" style="margin-top:14px" onclick="later(abrirNuevaCita)">+ Nueva cita</button>
       </div>
     </div>
     <div id="agenda-bloqueos" hidden>
@@ -560,7 +559,6 @@ label.l,.card small,.hlab,.duo small,.stats small{font-style:normal;font-size:.6
 
   <section class="view" id="v-inv">
     <div id="invAlert"></div>
-    <button class="btn" onclick="later(()=>editInv())">+ Añadir producto</button>
     <div class="box"><div id="invLista"></div></div>
   </section>
 
@@ -2420,7 +2418,7 @@ async function guardarNuevaCita(){
   // Cita normal (una sola)
   const rid=crypto.randomUUID();
   const rows=bloques.map(t=>({fecha,turno:t,estado:"ocupado",nombre,telefono:tel,reserva_id:rid,
-    notificado:true,servicios:serv,total:0,total_usd:pre,precio_cobrado:null,propina:0,descuento:0,no_show:false,cancelado:false}));
+    notificado:false,servicios:serv,total:0,total_usd:pre,precio_cobrado:null,propina:0,descuento:0,no_show:false,cancelado:false}));
   const {error}=await sb.from("turnos").insert(rows);
   b.disabled=false;b.textContent="Agendar";
   if(error)return toast("Error: "+error.message);
