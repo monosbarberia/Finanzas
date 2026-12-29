@@ -2120,13 +2120,16 @@ async function cobrarCita(id,vuelve){
   const c=(S.rows||[]).find(r=>(r.reserva_id||r.id)==id || r.id==id);
   if(!c)return;
   const eCup=+(c.precio_esperado||c.total||0),eUsd=eCup>0?0:+(c.total_usd||0);
-  CB={eUsd,eCup,oUsd:eUsd,oCup:eCup,srv:null,espTxt:esperadoTxt(c),manual:false,vuelve:!!vuelve};
-  abrir(`<div class="sh"><h3>Cobrar</h3><button class="ico" onclick="cerrar()">✕</button></div>
-    <p style="color:var(--suave);margin:0 0 6px">${esc(c.nombre)} · ${esc(c.turno||"")}</p>
+  const esNs=!!c.no_show;
+  CB={eUsd,eCup,oUsd:eUsd,oCup:eCup,srv:null,espTxt:esperadoTxt(c),manual:false,vuelve:!!vuelve,ns:esNs,fechaOrig:String(c.fecha).slice(0,10)};
+  abrir(`<div class="sh"><h3>${esNs?"Cobrar no-show":"Cobrar"}</h3><button class="ico" onclick="cerrar()">✕</button></div>
+    <p style="color:var(--suave);margin:0 0 6px">${esc(c.nombre)} · ${esc(c.turno||"")}${esNs?" · <span style=\"color:var(--bad)\">No-show</span>":""}</p>
     ${deudaAviso(c)}
     <div class="sum" id="cobEsp" style="margin-bottom:10px">Precio esperado: <b>${esperadoTxt(c)}</b></div>
+    ${esNs?`<label class="l">Fecha del cobro</label>
+    <input id="cobFec" type="date" value="${hoy()}" max="${hoy()}" style="margin-bottom:12px">`:`
     <label class="rem" style="margin:0 0 12px"><input type="checkbox" id="cobHizo" checked onchange="cobHizo()"><span>Se hizo lo que reservó</span></label>
-    <div id="cobSrv" hidden><label class="l">¿Qué se hizo?</label><div class="chips" id="cobChips" onclick="cobChip(event)"></div></div>
+    <div id="cobSrv" hidden><label class="l">¿Qué se hizo?</label><div class="chips" id="cobChips" onclick="cobChip(event)"></div></div>`}
     <label class="l">Precio cobrado</label>
     <div class="grid2" style="margin:0 0 4px">
       <div><label class="l">USD</label><input id="cobUsd" type="number" inputmode="decimal" step="0.01" placeholder="0.00" value="${eUsd>0?nn(eUsd):""}" oninput="cobAuto()"></div>
@@ -2187,14 +2190,39 @@ async function guardarCobro(id){
   if(u<0||q<0)return toast("El monto no puede ser negativo");
   if(CB.srv&&!CB.srv.size)return toast("Elige qué se hizo");
   if(u>0&&!T&&(q>0||CB.eUsd===0))return toast("No hay tasa registrada para combinar monedas");
-  const expUsd=CB.eUsd>0?CB.eUsd:(T?CB.eCup/T:u);
-  const dif=(esp,cob)=>({propina:r2(Math.max(cob-esp,0)),descuento:r2(Math.max(esp-cob,0))});
   const b=$("#cobOk");b.disabled=true;b.textContent="Guardando...";
   const fin=()=>{b.disabled=false;b.textContent="Confirmar cobro"};
+
+  // ---- NO-SHOW: fecha elegible, cobro en día aparte (igual que deudas del cliente) ----
+  if(CB.ns){
+    const fec=($("#cobFec")&&$("#cobFec").value)||hoy();
+    if(!fec){fin();return toast("Elige la fecha del cobro")}
+    if(!(u>0||q>0)){fin();return toast("Escribe el monto cobrado")}
+    // 1) Marcar el original como no-show cobrado
+    const patchNs={no_show_cobrado:true,no_show:false};
+    let err=null;
+    if(c.reserva_id)err=(await sb.from("turnos").update(patchNs).eq("reserva_id",c.reserva_id)).error;
+    else err=(await sb.from("turnos").update(patchNs).eq("id",c.id)).error;
+    if(err){fin();return toast("Error: "+err.message)}
+    // 2) Registrar el cobro en la fecha elegida
+    const txt="Cobro no-show ("+bonita(CB.fechaOrig||String(c.fecha).slice(0,10))+")";
+    const base={fecha:fec,estado:"ocupado",nombre:c.nombre||"Cliente",telefono:c.telefono||null,notificado:true,no_show:false,no_show_cobrado:true,cancelado:false};
+    const cc=calcCobro(CB.eUsd||0,CB.eCup||e||0,u,q,T);
+    const ins=await sb.from("turnos").insert(filasPago(cc,u,q,base,txt,cc.usd?"Complemento CUP: "+txt:txt));
+    fin();
+    if(ins.error)return toast("No-show quitado, pero falló el cobro: "+ins.error.message);
+    const vuelve=CB.vuelve;
+    toast("Cobrado el "+bonita(fec)+" · no-show quitado");
+    cerrar();await recargar();if(vuelve)abrirCobrarDia();
+    return;
+  }
+
+  // ---- Cobro normal (cita no marcada como no-show) ----
+  const expUsd=CB.eUsd>0?CB.eUsd:(T?CB.eCup/T:u);
+  const dif=(esp,cob)=>({propina:r2(Math.max(cob-esp,0)),descuento:r2(Math.max(esp-cob,0))});
   let extraRid=null,patch;
   const esRegalo=!(u>0)&&!(q>0);
   if(esRegalo){
-    // Regalo: cobrado 0, descuento = esperado (no suma al ingreso del día)
     const esp=e>0?e:0;
     patch={moneda:"CUP",precio_cobrado:0,precio_esperado:esp,propina:0,descuento:esp,no_show:false,no_show_cobrado:false};
   }else if(u>0&&!(q>0)){
