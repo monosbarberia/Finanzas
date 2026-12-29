@@ -674,6 +674,7 @@ const TZ="America/Havana";
 const DESDE="2026-10-23";
 const SLOTS=["9:00 AM","9:30 AM","10:00 AM","10:30 AM","11:00 AM","11:30 AM","2:00 PM","2:30 PM","3:00 PM","3:30 PM","4:00 PM"];
 const EXTRA=["1:00 PM","1:30 PM"]; // horario VIP
+const TODOS_SLOTS=[...SLOTS,...EXTRA]; // normales + VIP
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const hoy=()=>new Intl.DateTimeFormat("en-CA",{timeZone:TZ}).format(new Date());
@@ -1002,7 +1003,7 @@ async function cargarBloq(){
 function estadoSlot(s){const r=S.bd.find(x=>x.turno===s);return !r?"free":(r.nombre?"booked":"blk")}
 function pintaSlots(){
   const dom=new Date(S.bdia+"T00:00:00Z").getUTCDay()===0;
-  $("#slots").innerHTML=dom?"":[...SLOTS,...EXTRA.filter(x=>S.bd.some(r=>r.turno===x))].map(s=>{
+  $("#slots").innerHTML=dom?"":[...SLOTS,...EXTRA].map(s=>{
     const e=estadoSlot(s),r=S.bd.find(x=>x.turno===s),on=S.bsel.has(s)?" on":"";
     return `<button class="chip slot ${e}${on}" data-s="${s}" ${e==="booked"?"disabled":""}>${s.replace(" ","&nbsp;")}<small>${e==="booked"?esc(r.nombre):e==="blk"?"Bloqueado":"Libre"}</small></button>`}).join("");
   const n=[...S.bsel];
@@ -1959,8 +1960,8 @@ function slotsDelDia(){
   return o;
 }
 function slotsDia(f){
-  const ex=EXTRA.filter(s=>(S.rows||[]).some(r=>String(r.fecha).slice(0,10)===f&&r.turno===s&&r.nombre&&!r.cancelado));
-  return [...slotsDelDia(),...ex].sort((a,b)=>mins(a)-mins(b));
+  // Siempre mostrar slots VIP también (libres o ocupados)
+  return [...slotsDelDia(),...EXTRA].sort((a,b)=>mins(a)-mins(b));
 }
 function t12(m){
   let h=Math.floor(m/60),mm=m%60,p=h>=12?"PM":"AM";
@@ -2341,19 +2342,23 @@ function bloquesDesde(s,n){
   return i>=0&&r.length===n?r:null;
 }
 function nActualizaTot(){
-  const t=r2([...$$("#nSrv .chip.on")].reduce((x,c)=>x+num(c.dataset.p),0));
+  let t=r2([...$$("#nSrv .chip.on")].reduce((x,c)=>x+num(c.dataset.p),0));
   const n=NC.horas?NC.horas.size:0;
+  const esVip=NC.horas&&[...NC.horas].some(h=>EXTRA.includes(h));
+  if(esVip)t=r2(t*2);
   const el=$("#nTot");if(!el)return;
   if(!t&&!n){el.textContent="";return}
-  el.textContent=(t?"Total: "+totTxt(t):"")+(t&&n?" · ":"")+(n?durTxt(n)+" reservados":"");
+  el.textContent=(t?"Total: "+totTxt(t)+(esVip?" (VIP ×2)":""):"")+(t&&n?" · ":"")+(n?durTxt(n)+" reservados":"");
 }
 function nHorasHint(){
   const hint=$("#nHorasHint");if(!hint)return;
-  const hs=slotsDelDia().filter(s=>NC.horas&&NC.horas.has(s));
+  const hs=TODOS_SLOTS.filter(s=>NC.horas&&NC.horas.has(s));
   if(!hs.length){hint.textContent="Toca uno o más bloques libres seguidos";hint.style.color="";return}
-  const idxs=hs.map(x=>slotsDelDia().indexOf(x));
-  const consec=idxs.every((v,i)=>i===0||v===idxs[i-1]+1);
-  hint.textContent=hs.length+" bloque"+(hs.length>1?"s":"")+" · "+durTxt(hs.length)+(consec?"":" · elige horas seguidas");
+  const esVip=hs.some(h=>EXTRA.includes(h));
+  const grupo=esVip?EXTRA:slotsDelDia();
+  const idxs=hs.map(x=>grupo.indexOf(x)).filter(i=>i>=0);
+  const consec=idxs.length===hs.length && idxs.every((v,i)=>i===0||v===idxs[i-1]+1);
+  hint.textContent=hs.length+" bloque"+(hs.length>1?"s":"")+" · "+durTxt(hs.length)+(esVip?" VIP":"")+(consec?"":" · elige horas seguidas");
   hint.style.color=consec?"":"var(--bad)";
   nActualizaTot();
 }
@@ -2366,32 +2371,48 @@ function nCargaHoras(){
   if(NC.horas){
     [...NC.horas].forEach(s=>{if(ocup.has(s))NC.horas.delete(s)});
   }else NC.horas=new Set();
-  const libres=slotsDelDia().filter(s=>!ocup.has(s));
+  const libres=TODOS_SLOTS.filter(s=>!ocup.has(s));
   if(!libres.length){
     el.innerHTML='<span style="opacity:.6;color:var(--bad)">No hay horarios libres este día</span>';
     NC.horas=new Set();nHorasHint();return;
   }
-  el.innerHTML=libres.map(s=>`<button type="button" class="chip${NC.horas.has(s)?" on":""}" data-s="${s}">${s}</button>`).join("");
+  el.innerHTML=libres.map(s=>{
+    const vip=EXTRA.includes(s)?' <small style="opacity:.7">(VIP)</small>':"";
+    return `<button type="button" class="chip${NC.horas.has(s)?" on":""}" data-s="${s}">${s}${vip}</button>`;
+  }).join("");
   el.onclick=e=>{
     const b=e.target.closest(".chip");if(!b)return;
     const s=b.dataset.s;
     NC.horas.has(s)?NC.horas.delete(s):NC.horas.add(s);
     b.classList.toggle("on");
     nHorasHint();
+    nActualizaTot();
   };
   nHorasHint();
+  nActualizaTot();
 }
 async function guardarNuevaCita(){
   const nombre=$("#nNom").value.trim(),tel=$("#nTel").value.trim()||null;
   const fecha=$("#nFec").value;
-  const bloques=slotsDelDia().filter(s=>NC.horas&&NC.horas.has(s));
-  const serv=[...NC.sel].join(", ")||"Cita";
-  const pre=r2([...$$("#nSrv .chip.on")].reduce((x,c)=>x+num(c.dataset.p),0));
+  const bloques=TODOS_SLOTS.filter(s=>NC.horas&&NC.horas.has(s));
+  const esVip=bloques.some(h=>EXTRA.includes(h));
+  let serv=[...NC.sel].join(", ")||"Cita";
+  let pre=r2([...$$("#nSrv .chip.on")].reduce((x,c)=>x+num(c.dataset.p),0));
+  if(esVip){
+    if(NC.sel.size>2)return toast("En VIP máximo 2 servicios");
+    // Solo se permiten los slots VIP (no mezclar con normales)
+    if(bloques.some(h=>!EXTRA.includes(h)))return toast("En VIP solo puedes usar 1:00 PM y/o 1:30 PM");
+    pre=r2(pre*2);
+    serv="VIP: "+serv;
+  }
   if(!nombre)return toast("Escribe el nombre");
   if(!fecha)return toast("Elige la fecha");
   if(!bloques.length)return toast("Elige al menos una hora");
-  const idxs=bloques.map(x=>slotsDelDia().indexOf(x));
-  if(!idxs.every((v,i)=>i===0||v===idxs[i-1]+1))return toast("Elige horas seguidas (ej. 3:30 y 4:00)");
+  // Validar horas seguidas dentro de su grupo (normal o VIP)
+  const grupo=esVip?EXTRA:slotsDelDia();
+  const idxs=bloques.map(x=>grupo.indexOf(x)).filter(i=>i>=0);
+  if(idxs.length!==bloques.length || !idxs.every((v,i)=>i===0||v===idxs[i-1]+1))
+    return toast(esVip?"En VIP elige 1:00 PM y/o 1:30 PM seguidos":"Elige horas seguidas (ej. 3:30 y 4:00)");
   if(!NC.sel.size)return toast("Elige al menos un servicio");
   // Aviso si el cliente tiene deuda por no-show
   const clDeuda=S.cli.get(keyCli(tel,nombre));
